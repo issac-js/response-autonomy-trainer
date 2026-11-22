@@ -158,7 +158,7 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick practice is available from home and keeps answers hidden until one explicit submission',async()=>{
-  const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#quickHome');
+  const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
   await p.click('#quickStart');assert.equal(await p.locator('#quickFeedback').count(),0);assert.equal(await p.locator('#quickSubmit').isDisabled(),true);
   const kinds=await p.evaluate('quickState.ids.map(id=>quickQuestion(id).kind)');for(const kind of ['single','multi','boolean'])assert.equal(kinds.filter(k=>k===kind).length,2);
   const n=await p.evaluate('quickQuestion(quickState.ids[0]).correct[0]');await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');
@@ -167,7 +167,7 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('all 96 quick questions give answers and explanations without scheduling a review',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#quickHome');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
   const ids=await p.evaluate('QUICK_BANK.map(q=>q.id)');for(const id of ids){
    await p.evaluate(id=>quickStart([id]),id);const picks=await p.evaluate(id=>quickQuestion(id).correct,id);
    for(const n of picks)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');
@@ -177,22 +177,22 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
  });
  await test('partial and extra multi-choice answers fail and wrong-question retry starts a distinct round',async()=>{
-  const {c,p}=await fresh();await p.click('#quickHome');await p.evaluate(()=>quickStart(['Q11']));
+  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q11']));
   await p.click('[data-quick-choice="0"]');await p.click('#quickSubmit');await p.click('#quickNext');assert.match(await p.locator('#root').textContent(),/0\/1 题与参考答案一致/);
   await p.click('#quickRetry');assert.equal(await p.evaluate('quickState.answers.length'),0);for(const n of [0,1,2,3])await p.click(`[data-quick-choice="${n}"]`);
   await p.click('#quickSubmit');await p.click('#quickNext');assert.match(await p.locator('#root').textContent(),/0\/1 题与参考答案一致/);
   await p.click('#quickRetry');for(const n of [0,1,3])await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');await p.click('#quickNext');assert.match(await p.locator('#root').textContent(),/1\/1 题与参考答案一致/);await c.close();
  });
  await test('quick selections and locked first answers survive reload, with single-choice replacement and keyboard submission',async()=>{
-  const {c,p}=await fresh();await p.click('#quickHome');await p.evaluate(()=>quickStart(['Q01','Q03']));
+  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q01','Q03']));
   await p.click('[data-quick-choice="0"]');await p.click('[data-quick-choice="1"]');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
-  const id=await p.evaluate('quickState.ids[0]');await p.reload();await p.click('#quickHome');await p.click('#quickResume');assert.equal(await p.evaluate('quickState.ids[0]'),id);assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
-  await p.locator('#quickSubmit').focus();await p.locator('#quickSubmit').press('Enter');await p.reload();await p.click('#quickHome');await p.click('#quickResume');
+  const id=await p.evaluate('quickState.ids[0]');await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('quickState.ids[0]'),id);assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
+  await p.locator('#quickSubmit').focus();await p.locator('#quickSubmit').press('Enter');await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');
   assert.equal(await p.locator('#quickFeedback').count(),1);assert.equal(await p.evaluate('quickState.answers.length'),1);assert.equal(await p.locator('.quick-choice:not(:disabled)').count(),0);
   await p.click('#quickClearRound');assert.equal(await p.evaluate('sessionStorage.getItem(QUICK_KEY)'),null);assert.equal(await p.locator('#quickStart').count(),1);await c.close();
  });
  await test('quick topic filters and reading links preserve the independent-response exercise',async()=>{
-  const {c,p}=await fresh();await p.click('#quickHome');await p.selectOption('#quickTopic','privacy');await p.selectOption('#quickKind','boolean');await p.click('#quickStart');
+  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.selectOption('#quickTopic','privacy');await p.selectOption('#quickKind','boolean');await p.click('#quickStart');
   assert.equal(await p.evaluate("quickState.ids.every(id=>quickQuestion(id).topic==='privacy'&&quickQuestion(id).kind==='boolean')"),true);const pick=await p.evaluate('quickQuestion(quickState.ids[0]).correct[0]');await p.click(`[data-quick-choice="${pick}"]`);await p.click('#quickSubmit');
   await p.click('#quickLearn');assert.equal(await p.inputValue('#communicationLesson'),'privacy');assert.equal(await p.locator('#communicationGuide').count(),0);
   await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.locator('#quickFeedback').count(),1);await c.close();
@@ -238,7 +238,7 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('new principle themes offer all three quick kinds and retain first-choice history only in tab storage',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#quickHome');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
   for(const topic of ['brief','silence','agency','focus','choice']){
    await p.selectOption('#quickTopic',topic);await p.click('#quickStart');
    assert.equal(await p.evaluate('quickState.ids.length'),6);assert.deepEqual((await p.evaluate('quickState.ids.map(id=>quickQuestion(id).kind)')).sort(),['boolean','boolean','multi','multi','single','single']);
@@ -293,14 +293,14 @@ async function main(){
   await p.locator('#aiRecall summary').click();await p.fill('#aiRecallOwn','我自己的巩固表达');await p.click('[data-rate=hard]');assert.equal(await p.evaluate('data.history.length'),1);assert.equal(await p.evaluate('data.history[0].fsrsLog.rating'),2);assert.equal(await p.evaluate('data.history[0].answer'),'合成原话：我先核对事实');await c.close();
  });
  await test('rotation persists across reopen, avoids recent rounds, and can reset without learning writes',async()=>{
-  const {c,p}=await fresh();await p.click('#quickHome');await p.click('#quickStart');const first=await p.evaluate('quickState.ids.slice()');
+  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.click('#quickStart');const first=await p.evaluate('quickState.ids.slice()');
   for(let i=0;i<6;i++){const choices=await p.evaluate('quickQuestion(quickState.ids[quickState.step]).correct');for(const n of choices)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');await p.click('#quickNext')}
-  assert.equal(await p.evaluate('Object.keys(quickSeenRead()).length'),6);await p.reload();await p.click('#quickHome');await p.locator('details').filter({has:p.locator('#quickStart')}).locator('summary').click();await p.click('#quickStart');
+  assert.equal(await p.evaluate('Object.keys(quickSeenRead()).length'),6);await p.reload();await p.click('[data-nav=quick]');await p.locator('details').filter({has:p.locator('#quickStart')}).locator('summary').click();await p.click('#quickStart');
   assert.ok((await p.evaluate('quickState.ids')).every(id=>!first.includes(id)));await p.click('#quickResetSeen');assert.equal(await p.evaluate('Object.keys(quickSeenRead()).length'),0);assert.equal(await p.evaluate('localStorage.getItem(STORE)'),null);await c.close();
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.19\.1/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.20\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
   const {c,p}=await fresh();await p.click('[data-nav=quick]');
@@ -328,17 +328,17 @@ async function main(){
   const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');
   assert.equal(await p.locator('#dailyPrinciple').count(),1);assert.equal(await p.locator('#dailyPrinciple details').getAttribute('open'),null);assert.ok(await p.locator('.nav').isVisible());
   await p.locator('#dailyPrinciple summary').click();assert.match(await p.locator('#dailyPrinciple').innerText(),/适用时/);assert.match(await p.locator('#dailyPrinciple').innerText(),/换个条件/);
-  const topic=await p.evaluate('dailyPrinciple().topic');await p.click('[data-principle-lesson]');assert.equal(await p.inputValue('#communicationLesson'),topic);assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);
+  const topic=await p.evaluate('dailyPrinciple().topic');await p.click('[data-nav=communication]');await p.locator('#dailyPrinciple [data-principle-lesson]').click();assert.equal(await p.inputValue('#communicationLesson'),topic);assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);
   await p.evaluate(()=>{dailyPrinciple().memory='<img src=x onerror=window.bad=true>';renderCommunication()});assert.equal(await p.locator('#dailyPrinciple img').count(),0);assert.equal(await p.evaluate('window.bad'),undefined);
   for(const size of [{width:320,height:568},{width:844,height:390}]){await p.setViewportSize(size);await p.addStyleTag({content:'body,button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('all nine principle pairs reuse two known questions and reveal comparison only after both submissions',async()=>{
   const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');const ids=await p.evaluate('PRACTICE_PRINCIPLES.map(p=>p.id)');
-  for(const id of ids){await p.evaluate(id=>{dailyPrinciple=()=>PRACTICE_PRINCIPLES.find(p=>p.id===id);setPage('home')},id);await p.click('[data-principle-pair]');
+  for(const id of ids){await p.evaluate(id=>{dailyPrinciple=()=>PRACTICE_PRINCIPLES.find(p=>p.id===id);communicationClear();setPage('home')},id);await p.click('#homePrimary');
    assert.equal(await p.evaluate('quickState.ids.length'),2);assert.equal(await p.locator('.nav').isVisible(),false);assert.equal(await p.locator('#principleComparison').count(),0);
    for(let i=0;i<2;i++){const picks=await p.evaluate('quickQuestion(quickState.ids[quickState.step]).correct');for(const n of picks)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');assert.equal(await p.locator('#principleComparison').count(),0);await p.click('#quickNext')}
-   assert.ok(await p.locator('.nav').isVisible());assert.ok(await p.locator('#principleComparison').isVisible());assert.match(await p.locator('#principleComparison').innerText(),/可选的下一步/);
+   assert.ok(await p.locator('.nav').isVisible());assert.ok(await p.locator('#principleComparison').isVisible());assert.match(await p.locator('.quick-panel .learning-keynote').innerText(),/下次可以试一步/);
    await p.locator('#principleComparison [data-principle-lesson]').click();assert.ok(await p.locator('.nav').isVisible());await p.click('#communicationStart');assert.ok(await p.locator('#communicationOwn').isVisible());await p.fill('#communicationOwn','我按事实与职责选择一个动作');await p.click('#practiceBack');
   }
   assert.equal(await p.evaluate('data.history.length'),0);assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await p.screenshot({path:path.join(outDir,'daily-principle-reading.png'),fullPage:false});await c.close();
@@ -346,8 +346,8 @@ async function main(){
  await test('daily pair entry never replaces unfinished choices or changes course drafts',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{communicationLesson='choice';communicationProgress.choice={stage:1,answers:['原有第一轮','原有第二轮草稿'],variant:'promise'};setPage('quick');quickStart(['Q11','Q12'])});
   await p.click('[data-quick-choice="0"]');const state=await p.evaluate('JSON.stringify(quickState)'),draft=await p.evaluate('JSON.stringify(communicationProgress)');await p.click('#practiceBack');await p.click('[data-nav=home]');
-  assert.match(await p.locator('[data-principle-pair]').textContent(),/先继续/);await p.click('[data-principle-pair]');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);assert.ok(await p.locator('#quickResume').isVisible());
-  await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[0]);assert.equal(await p.evaluate('JSON.stringify(communicationProgress)'),draft);await c.close();
+  assert.match(await p.locator('#homePrimary').textContent(),/继续上次练习/);await p.click('#homePrimary');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);assert.ok(await p.locator('#quickPrompt').isVisible());
+  assert.deepEqual(await p.evaluate('quickState.selected'),[0]);assert.equal(await p.evaluate('JSON.stringify(communicationProgress)'),draft);await c.close();
  });
  await test('upgrade keeps an old course draft and 66-question round while exposing new optional lessons',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{sessionStorage.setItem(COMMUNICATION_KEY,JSON.stringify({selected:'observe',observe:{stage:1,answers:['旧版原话','旧版第二轮草稿'],variant:'urgent'}}));sessionStorage.setItem(QUICK_KEY,JSON.stringify({version:1,topic:'all',kind:'all',ids:['Q01','Q66'],step:0,selected:[1],answers:[]}));});
@@ -357,7 +357,7 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('pace guide is optional, readable, escaped and introduces no timing or scoring fields',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#paceHome');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.locator('#homeOther summary').click();await p.click('#paceHome');
   assert.equal(await p.evaluate('page'),'communication');assert.equal(await p.locator('#paceGuide').getAttribute('open'),'');assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);
   assert.equal(await p.locator('#paceGuide input, #paceGuide textarea, #paceGuide select').count(),0);assert.match(await p.locator('#paceGuide').innerText(),/没有固定停顿时长/);assert.match(await p.locator('#paceGuide').innerText(),/不等做完四步/);
   for(const viewport of [{width:320,height:568},{width:844,height:390}]){await p.setViewportSize(viewport);await p.addStyleTag({content:'body,button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
@@ -373,7 +373,7 @@ async function main(){
  });
  await test('pace entry protects unfinished old questions and related course drafts',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{communicationProgress.observe={stage:1,answers:['旧原话','旧第二轮草稿'],variant:'urgent'};communicationSave();setPage('quick');quickStart(['Q01','Q66'])});await p.click('[data-quick-choice="1"]');
-  const state=await p.evaluate('JSON.stringify(quickState)'),draft=await p.evaluate('JSON.stringify(communicationProgress.observe)');await p.click('#practiceBack');await p.click('[data-nav=home]');await p.click('#paceHome');assert.equal(await p.evaluate('JSON.stringify(communicationProgress.observe)'),draft);
+  const state=await p.evaluate('JSON.stringify(quickState)'),draft=await p.evaluate('JSON.stringify(communicationProgress.observe)');await p.click('#practiceBack');await p.click('[data-nav=home]');await p.locator('#homeOther summary').click();await p.click('#paceHome');assert.equal(await p.evaluate('JSON.stringify(communicationProgress.observe)'),draft);
   assert.match(await p.locator('#paceGuide [data-principle-pair]').textContent(),/先继续/);await p.locator('#paceGuide [data-principle-pair]').click();assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
  });
  await test('collaboration case compares authority conditions then preserves the first reply while changing the rule',async()=>{
@@ -451,11 +451,37 @@ async function main(){
   const {c,p}=await fresh({isMobile:false,hasTouch:false,viewport:{width:950,height:850}});await p.click('#daily');await p.fill('#reply','先核对事实');
   await p.click('#commitSingle',{button:'right'});assert.equal(await p.evaluate('phase'),'own');await p.click('#commitSingle');assert.equal(await p.evaluate('phase'),'pick');await c.close();
  });
+ await test('home starts a two-question session and the compact feedback leads to one action and a clear finish',async()=>{
+  const {c,p}=await fresh({viewport:{width:320,height:568}});await p.addStyleTag({content:'body,button{font-size:20px}'});
+  const home=p.locator('#homePrimary');assert.equal(await home.textContent(),'先练两题');
+  const bounds=await home.boundingBox();assert.ok(bounds.y+bounds.height<=568);assert.ok(await p.locator('#mainNavigation [data-nav=bank]').isVisible());
+  await p.screenshot({path:path.join(outDir,'home-first-use-320.png')});
+  const expected=await p.evaluate('dailyPrinciple().pair.slice().sort()');await home.click();assert.deepEqual((await p.evaluate('quickState.ids')).sort(),expected);
+  assert.equal(await p.locator('#homeSpotlight').isVisible(),false);assert.equal(await p.locator('#quickFeedback').count(),0);
+  for(let i=0;i<2;i++){
+   const picks=await p.evaluate('quickQuestion(quickState.ids[quickState.step]).correct');
+   for(const n of picks)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');
+   assert.ok(await p.locator('#quickFeedback .learning-keynote').isVisible());assert.equal(await p.locator('#quickFeedback details').getAttribute('open'),null);
+   assert.equal(await p.locator('[data-quick-choice]').first().isVisible(),false);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(i===0)await p.screenshot({path:path.join(outDir,'quick-focused-feedback-320.png')});
+   await p.click('#quickNext');
+  }
+  assert.ok(await p.locator('#quickFinish').isVisible());assert.match(await p.locator('.quick-panel .learning-keynote').innerText(),/下次可以试一步/);assert.ok(await p.locator('#principleComparison').isVisible());
+  await p.click('#quickFinish');assert.equal(await p.evaluate('page'),'home');assert.equal(await home.textContent(),'回看今天两题');await home.click();assert.ok(await p.locator('#quickOutcome').isVisible());assert.equal(await p.evaluate('quickState.answers.length'),2);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
+ });
+ await test('home lists coexisting drafts and resumes the selected course at its saved stage',async()=>{
+  const {c,p}=await fresh();await p.evaluate(()=>{start('single',['RA-001']);textDraft='卡片草稿';practiceRemember();startDialogue('DL-01');dialogueState.draft='多轮草稿';dialogueSave();setPage('coach');coachBegin('book','独立练习草稿',null);communicationProgress.clarify={stage:1,answers:['已保留的第一句','第二轮原话'],variant:'delegated'};communicationLesson='clarify';communicationSave();setPage('quick');quickStart(['Q01','Q66']);setPage('home')});
+  assert.match(await p.locator('#homeNextTitle').innerText(),/快速刷题/);await p.locator('#homeSpotlight details summary').click();
+  assert.equal(await p.locator('[data-home-resume]').count(),4);await p.locator('[data-home-resume]').filter({hasText:'协作反问'}).click();
+  assert.equal(await p.inputValue('#communicationOwn'),'第二轮原话');assert.equal(await p.inputValue('#communicationVariant'),'delegated');
+  await p.click('#communicationCommit');assert.ok(await p.locator('#communicationDone').isVisible());assert.ok(await p.locator('.nav').isVisible());
+  await p.click('#communicationDone');assert.equal(await p.evaluate('communicationProgress.clarify.answers[0]'),'已保留的第一句');assert.equal(await p.evaluate('quickState.ids.length'),2);assert.ok(await p.locator('#homePrimary').isVisible());await c.close();
+ });
  await test('installed shell handles gateway outage while preserving access-denied responses',async()=>{
   const {c,p}=await fresh({serviceWorkers:'allow'});
   try{
    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
-   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'0.19.1');
+   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'0.20.0');
    navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
   }finally{navigationStatus=200;await c.close()}
  });
@@ -470,7 +496,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'0.19.1');
+  assert.equal(await p.evaluate('APP_VERSION'),'0.20.0');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();

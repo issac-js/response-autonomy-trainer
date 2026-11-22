@@ -60,3 +60,20 @@
 #aiOut .ai-block p,#aiOut .ai-block h4{overflow-wrap:anywhere}
 #aiRecall textarea{width:100%}
 @media(prefers-color-scheme:dark){.ai-block.strength h4{color:#99dfc6}.ai-block.improvement h4{color:#f0cf92}.ai-block.memory h4{color:#b9c8ff}}
+
+.home-spotlight{margin-top:16px;border-top:4px solid #8062bf;padding:24px;overflow-wrap:anywhere}
+.home-label{color:var(--muted);font-size:.875rem;font-weight:650;margin-bottom:8px}
+.home-spotlight h2{font-size:clamp(1.3rem,4.5vw,1.75rem);line-height:1.35;margin:0}
+.home-description{color:var(--muted);margin:8px 0 16px}
+.home-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.home-actions a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-underline-offset:3px}
+.home-drafts{display:grid;gap:8px;margin-top:8px}
+.home-drafts button{text-align:left;max-width:100%;overflow-wrap:anywhere}
+.home-library>p{margin:8px 0}
+.quick-answer,.quick-shift{margin:8px 0;overflow-wrap:anywhere}
+#quickFeedback .learning-keynote{margin:10px 0}
+#homeNextTitle,#quickOutcome,#communicationOutcome{scroll-margin-top:16px}
+@media(max-width:610px){
+ .home-spotlight{padding:16px;margin-top:12px}
+ .home-actions>.primary,.home-actions>span{max-width:100%}
+}

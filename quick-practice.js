@@ -2927,9 +2927,29 @@ function quickSubmit(){
  const s=quickState,q=s&&quickQuestion(s.ids[s.step]);if(!q||s.answers[s.step]||!quickValidPicks(q,s.selected))return;
  s.answers.push({id:q.id,picks:s.selected.slice()});quickMarkSeen(q.id);quickSave();renderQuickPractice();
 }
-function quickNext(){const s=quickState;if(!s||!s.answers[s.step])return;s.step++;s.selected=[];quickSave();renderQuickPractice()}
-function quickExplanation(q){
- return `<section id="quickFeedback" aria-label="本题解析"><div class="learning-keynote"><span class="learning-label">参考答案</span><p><strong>${q.correct.map(n=>safe(String.fromCharCode(65+n)+'. '+q.options[n].text)).join('；')}</strong></p></div><h3>三步看懂这题</h3><ol class="quick-reasoning">${q.steps.map(text=>`<li>${mdBold(text)}</li>`).join('')}</ol><details><summary>每个选项为什么选或不选？</summary>${q.options.map((o,n)=>`<p><b>${String.fromCharCode(65+n)} · ${q.correct.includes(n)?'本题应选':'本题不选'}</b> ${safe(o.text)}<br>${safe(o.why)}</p>`).join('')}</details><p class="learning-caution"><b>条件变了怎么办？</b> ${safe(q.shift)}</p><p class="learning-memory">${mdBold(COMMUNICATION_GUIDES[q.topic].memory)}</p><button class="ghost" id="quickLearn">去看这个主题的例子与表达练习</button></section>`;
+function quickNext(){const s=quickState;if(!s||!s.answers[s.step])return;s.step++;s.selected=[];quickSave();renderQuickPractice();if(s.step===s.ids.length)focusPracticeResult('quickOutcome')}
+function quickExplanation(q,correct){
+ const choices=q.correct.map(n=>safe(String.fromCharCode(65+n)+'. '+q.options[n].text)).join('；');
+ return `<section id="quickFeedback" aria-labelledby="quickVerdict">
+  <h3 id="quickVerdict" data-practice-focus role="status">${correct?'选择符合本题条件':'看看这个条件怎么判断'}</h3>
+  <div class="learning-keynote"><span class="learning-label">这一题抓住什么</span><p>${mdBold(q.steps[1])}</p></div>
+  <p class="quick-answer"><b>参考答案</b> ${choices}</p>
+  <p class="quick-shift"><b>换个条件</b> ${safe(q.shift)}</p>
+  <details><summary>展开完整解析</summary>
+   <ol class="quick-reasoning">${q.steps.map(text=>`<li>${mdBold(text)}</li>`).join('')}</ol>
+   ${q.options.map((o,n)=>`<p><b>${String.fromCharCode(65+n)} · ${q.correct.includes(n)?'本题应选':'本题不选'}</b> ${safe(o.text)}<br>${safe(o.why)}</p>`).join('')}
+   <p class="learning-memory">${mdBold(COMMUNICATION_GUIDES[q.topic].memory)}</p>
+  </details>
+  <button class="ghost" id="quickLearn">用自己的话练这个主题</button>
+ </section>`;
+}
+function resumeQuickPractice(){
+ if(!quickState||quickState.step===quickState.ids.length)return false;
+ if(page!=='quick')setPage('quick');
+ if(page!=='quick')return false;
+ quickPracticing=true;
+ renderQuickPractice();
+ return true;
 }
 function renderQuickPractice(){
  const s=quickState,done=s&&s.step===s.ids.length,pair=principleForRound(s);
@@ -2940,16 +2960,29 @@ function renderQuickPractice(){
  else if(!done&&!quickPracticing)body=`<p>上次这一轮已暂存，可以接着做，也可以重新选择题型开始一轮。</p><button class="primary" id="quickResume">继续上次刷题</button><details><summary>选择题型，重新开始一轮</summary>${setup}</details>`;
  else if(done){
   const wrong=s.answers.filter(a=>!quickCorrect(quickQuestion(a.id),a.picks)),correct=s.ids.length-wrong.length;
-  body=`<h3 data-practice-focus>本轮完成 · ${correct}/${s.ids.length} 题与参考答案一致</h3><p>这里统计的是选项判断，不代表你在真实交流中已经熟练。挑一个要点记住就好。</p><details><summary>回看本轮首次选择</summary>${s.answers.map(a=>{const q=quickQuestion(a.id);return `<p><b>${safe(q.prompt)}</b><br>你的选择：${a.picks.map(n=>safe(q.options[n].text)).join('；')}<br>参考答案：${q.correct.map(n=>safe(q.options[n].text)).join('；')}</p>`}).join('')}</details>${wrong.length?'<button class="secondary" id="quickRetry">把本轮错题再练一次</button>':'<p class="learning-memory">这一轮已对照完成。愿意时，用自己的话试着回应一个情境。</p>'}${pair?renderPrincipleComparison(pair):''}<details><summary>选择主题或题型，再开一轮</summary>${setup}</details>`;
+  const last=quickQuestion(s.ids[s.ids.length-1]);
+  body=`<h3 id="quickOutcome" tabindex="-1">本轮完成 · ${correct}/${s.ids.length} 题与参考答案一致</h3>
+   <p class="muted small">这是本轮选项结果。可以带走一个做法，到合适的场合再试。</p>
+   <div class="learning-keynote"><span class="learning-label">下次可以试一步</span><p>${safe(pair?.action||COMMUNICATION_LESSONS.find(lesson=>lesson.id===last.topic).transfer)}</p></div>
+   <div class="actions"><button class="primary" id="quickFinish">完成，回首页</button>${wrong.length?'<button class="secondary" id="quickRetry">再练本轮错题</button>':''}</div>
+   ${pair?renderPrincipleComparison(pair):''}
+   <details><summary>回看本轮首次选择</summary>${s.answers.map(a=>{const q=quickQuestion(a.id);return `<p><b>${safe(q.prompt)}</b><br>你的选择：${a.picks.map(n=>safe(q.options[n].text)).join('；')}<br>参考答案：${q.correct.map(n=>safe(q.options[n].text)).join('；')}</p>`}).join('')}</details>
+   <details><summary>选择主题或题型，再开一轮</summary>${setup}</details>`;
+
  }else{
   const q=quickQuestion(s.ids[s.step]),lesson=COMMUNICATION_LESSONS.find(l=>l.id===q.topic),answer=s.answers[s.step],ok=answer&&quickCorrect(q,answer.picks);
-  body=`<div class="split"><span class="pill">${QUICK_KINDS[q.kind]}</span><span>第 ${s.step+1}/${s.ids.length} 题</span></div><p class="scene">${safe(q.scene||lesson.scene)}</p><h3 id="quickPrompt" data-practice-focus>${safe(q.prompt)}</h3><p class="small muted">${q.kind==='multi'?'可选多个；选全且不多选。':'只选一个。'} 选好后点“提交答案”，再看解释。</p><div class="quick-options" role="group" aria-labelledby="quickPrompt">${q.options.map((o,n)=>`<button class="option quick-choice ${s.selected.includes(n)?'quick-selected':''}" data-quick-choice="${n}" aria-pressed="${s.selected.includes(n)}" ${answer?'disabled':''}>${String.fromCharCode(65+n)}. ${safe(o.text)}${answer?`<span class="quick-choice-note">${s.selected.includes(n)?'你的选择 · ':''}${q.correct.includes(n)?'本题应选':'本题不选'}</span>`:''}</button>`).join('')}</div>${answer?`<h3 role="status">${ok?'这次选择与本题条件一致':'这题有个地方值得再看看'}</h3>${quickExplanation(q)}`:''}<div class="actions"><button class="primary" id="${answer?'quickNext':'quickSubmit'}" ${!answer&&!s.selected.length?'disabled':''}>${answer?(s.step===s.ids.length-1?'看本轮小结':'下一题'):'提交答案 · 看解释'}</button></div>`;
+  const options=`<div class="quick-options" role="group" aria-labelledby="quickPrompt">${q.options.map((o,n)=>`<button class="option quick-choice ${s.selected.includes(n)?'quick-selected':''}" data-quick-choice="${n}" aria-pressed="${s.selected.includes(n)}" ${answer?'disabled':''}>${String.fromCharCode(65+n)}. ${safe(o.text)}${answer?`<span class="quick-choice-note">${s.selected.includes(n)?'你的选择 · ':''}${q.correct.includes(n)?'本题应选':'本题不选'}</span>`:''}</button>`).join('')}</div>`;
+  const prompt=`<p class="scene">${safe(q.scene||lesson.scene)}</p><h3 id="quickPrompt" ${answer?'':'data-practice-focus'}>${safe(q.prompt)}</h3>`;
+  body=`<div class="split"><span class="pill">${QUICK_KINDS[q.kind]}</span><span>第 ${s.step+1}/${s.ids.length} 题</span></div>
+   ${answer?`${quickExplanation(q,ok)}<details><summary>回看题目与我的选择</summary>${prompt}${options}</details>`:`${prompt}<p class="small muted">${q.kind==='multi'?'选出所有符合条件的选项。':'请选择一项。'}</p>${options}`}
+   <div class="actions"><button class="primary" id="${answer?'quickNext':'quickSubmit'}" ${!answer&&!s.selected.length?'disabled':''}>${answer?(s.step===s.ids.length-1?'看本轮小结':'下一题'):'提交答案'}</button></div>`;
  }
- root.innerHTML=`<section class="panel quick-panel"><h2>快速刷题 · 选完马上看懂</h2><p class="small muted">先看情境，再作选择。每题都有答案、简明理由和条件变化提醒；不计时、不扣学习分。</p>${pair?`<p class="learning-memory" id="principlePairTitle">成对练习 · ${safe(pair.title)}</p>`:''}${body}<p class="small muted" id="quickExposure">本机全部题库已练 ${Object.keys(seen).length}/${QUICK_BANK.length} 题。${quickSeenOK?'题库有限，练完后会轮换复练；错题重练仍可主动重复。':'本机记题不可用，可能较早重复；当前练习仍可继续。'}</p><button class="ghost" id="quickResetSeen">重新开始题目轮换（不清学习记录）</button><p class="small muted" id="quickStatus" role="status">${quickStorageMessage()}</p>${s?'<button class="ghost" id="quickClearRound">清除本轮暂存</button>':''}</section>`;
+ root.innerHTML=`<section class="panel quick-panel"><h2>快速刷题 · 选完马上看懂</h2>${!s||!done&&!quickPracticing?'<p class="small muted">先选，再看依据和条件变化。每轮最多六题。</p>':''}${pair?`<p class="learning-memory" id="principlePairTitle">成对练习 · ${safe(pair.title)}</p>`:''}${body}<p class="small muted" id="quickExposure">本机全部题库已练 ${Object.keys(seen).length}/${QUICK_BANK.length} 题。${quickSeenOK?'题库有限，练完后会轮换复练；错题重练仍可主动重复。':'本机记题不可用，可能较早重复；当前练习仍可继续。'}</p><button class="ghost" id="quickResetSeen">重新开始题目轮换（不清学习记录）</button><p class="small muted" id="quickStatus" role="status">${quickStorageMessage()}</p>${s?'<button class="ghost" id="quickClearRound">清除本轮暂存</button>':''}</section>`;
  bindDailyPrinciple();
  document.getElementById('quickResetSeen').onclick=quickResetSeen;
  const clear=document.getElementById('quickClearRound');if(clear)clear.onclick=()=>{quickClear();renderQuickPractice()};
- const resume=document.getElementById('quickResume');if(resume)firstTap(resume,()=>{quickPracticing=true;renderQuickPractice()});
+ firstTap(document.getElementById('quickResume'),resumeQuickPractice);
+ firstTap(document.getElementById('quickFinish'),finishPractice);
  const start=document.getElementById('quickStart');if(start)firstTap(start,()=>quickStart());
  root.querySelectorAll('[data-quick-choice]').forEach(button=>button.onclick=()=>{
   if(!quickState||quickState!==s||s.answers[s.step])return;

@@ -19,9 +19,9 @@ function dailyPrinciple(day=TODAY()){
 }
 function allPracticePairs(){return [...PRACTICE_PRINCIPLES,...PACE_GUIDES,...EXTRA_PRACTICE_PAIRS]}
 function principleForRound(s){return s&&allPracticePairs().find(p=>s.ids.length===p.pair.length&&p.pair.every(id=>s.ids.includes(id)))}
-function renderDailyPrinciple(){
+function renderDailyPrinciple({actions=true}={}){
  const p=dailyPrinciple(),pending=typeof quickState!=='undefined'&&quickState&&quickState.step<quickState.ids.length;
- return `<section class="panel" id="dailyPrinciple"><h2>今天只记一句 · 可跳过</h2><p class="learning-memory">${safe(p.memory)}</p><p class="small muted">${safe(p.title)}。不用打卡，也不必逐句检查自己。</p><details><summary>什么时候用，什么时候要调整？</summary><p><b>适用时：</b>${safe(p.when)}</p><p><b>换个条件：</b>${safe(p.boundary)}</p><p><b>愿意时只试一步：</b>${safe(p.action)}</p></details><div class="actions"><button class="secondary" data-principle-pair="${safe(p.id)}">${pending?'先继续上次刷题':'用两道题分清条件'}</button><button class="ghost" data-principle-lesson="${safe(p.topic)}">用自己的话练表达</button></div><p class="small muted">${pending?'已有未完成快练，这里先带你回继续入口，不替换本轮。':'两题复用现有题库，不生成新题；每题提交后看解释。'}练习可以重复、跳过或休息，不以情绪归零、对方满意作为达标条件。</p></section>`;
+ return `<section class="panel" id="dailyPrinciple"><h2>今天只记一句 · 可跳过</h2><p class="learning-memory">${safe(p.memory)}</p><p class="small muted">${safe(p.title)}。不用打卡，也不必逐句检查自己。</p><details><summary>什么时候用，什么时候要调整？</summary><p><b>适用时：</b>${safe(p.when)}</p><p><b>换个条件：</b>${safe(p.boundary)}</p><p><b>愿意时只试一步：</b>${safe(p.action)}</p></details>${actions?`<div class="actions"><button class="secondary" data-principle-pair="${safe(p.id)}">${pending?'先继续上次刷题':'用两道题分清条件'}</button><button class="ghost" data-principle-lesson="${safe(p.topic)}">用自己的话练表达</button></div><p class="small muted">${pending?'已有未完成快练，这里先带你回继续入口，不替换本轮。':'两题复用现有题库，不生成新题；每题提交后看解释。'}练习可以重复、跳过或休息，不以情绪归零、对方满意作为达标条件。</p>`:''}</section>`;
 }
 function bindDailyPrinciple(){
  root.querySelectorAll('[data-pace-topic]').forEach(button=>button.onclick=()=>openPaceGuide(button.dataset.paceTopic));
@@ -35,7 +35,7 @@ function bindDailyPrinciple(){
   communicationLesson=button.dataset.principleLesson;communicationSave();setPage('communication');
  });
 }
-function renderPrincipleComparison(p){return `<section id="principleComparison" aria-label="两种条件的对照"><h3>同一提醒，为什么换一种做法？</h3><p>${safe(p.contrast)}</p><p class="learning-memory">${safe(p.memory)}</p><p><b>可选的下一步：</b>${safe(p.action)}</p><p class="small muted">看懂或选对不等于现实里已掌握；愿意时用自己的话练一次，不用反复检查自己。</p><button class="secondary" data-principle-lesson="${safe(p.topic)}">去练独立表达与条件变化</button></section>`}
+function renderPrincipleComparison(p){return `<section id="principleComparison" aria-label="两种条件的对照"><h3>同一提醒，为什么换一种做法？</h3><p>${safe(p.contrast)}</p><p class="learning-memory">${safe(p.memory)}</p><button class="secondary" data-principle-lesson="${safe(p.topic)}">去练独立表达与条件变化</button></section>`}
 
 // Optional rhythm scaffold: reuse courses, pair submission and draft protection.
 const PACE_GUIDES=[

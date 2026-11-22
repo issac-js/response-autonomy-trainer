@@ -10,10 +10,92 @@ const freshList=()=>CARDS.filter(x=>!state(x.id).first);
 const stats=()=>{const h=data.history,judged=h.filter(x=>typeof x.correct==='boolean');return {judged:judged.length,created:CARDS.filter(c=>state(c.id).first).length,correct:judged.filter(x=>x.correct).length,total:h.length,rate:judged.length?Math.round(judged.filter(x=>x.correct).length/judged.length*100):0,due:dueList().length,newRemain:Math.max(0,data.settings.newPerDay-startedToday())}};
 const clearTimer=()=>{if(timerHandle){clearInterval(timerHandle);timerHandle=null}};
 function clearPracticeStatus(){const status=document.getElementById('practiceStatus');if(status)status.textContent=''}
-function setPage(p){clearPracticeStatus();requestEpoch++;if(typeof practiceRemember==='function')practiceRemember();clearTimer();stopVoice();if(page==='coach'&&data.coach?.draft&&!storageFault){if(!save())return;unsavedClear('coachSim')}current=null;quickPracticing=false;communicationPracticing=false;page=p;render()}
-function nav(){const active=page==='play'?(source==='single'?'bank':'home'):page;document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===active))}
+let lastPracticePage='';
+function setPage(p){clearPracticeStatus();requestEpoch++;if(typeof practiceRemember==='function')practiceRemember();clearTimer();stopVoice();if(page==='coach'&&data.coach?.draft&&!storageFault){if(!save())return;unsavedClear('coachSim')}const left=({play:'card',quick:'quick',dialogue:'dialogue',coach:'coach',communication:'lesson'})[page];if(left)lastPracticePage=left;current=null;quickPracticing=false;communicationPracticing=false;page=p;render()}
+function nav(){document.getElementById('homeSpotlight').hidden=page!=='home'||!!storageFault;const active=page==='play'?(source==='single'?'bank':'home'):page;document.querySelectorAll('[data-nav]').forEach(b=>{const current=b.dataset.nav===active;b.classList.toggle('active',current);if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
 function render(){today=TODAY();nav();if(storageFault&&page!=='settings'){root.innerHTML=`<section class="panel"><h2>已有记录需要恢复</h2><p class="notice" role="alert">${safe(storageFault)}</p><button class="primary" onclick="appSettings()">前往备份与恢复</button></section>`;return}if(page==='home')renderHome();if(page==='communication')renderCommunication();if(page==='quick')renderQuickPractice();if(page==='bank')renderBank();if(page==='coach')renderCoach();if(page==='stats'){renderStats();renderDialogueStats();renderCoachHistory()};if(page==='dialogue')renderDialogue();if(page==='settings')renderSettings();if(page==='play')renderPlay()}
-function renderHome(){let s=stats(),done=data.history.filter(x=>x.date===today).length;root.innerHTML=`<section class="panel"><h2>今日训练</h2><div id="practiceResume"></div><p class="muted">每天先复习到期卡片，再学习新卡。先独立回应，再对照策略，最后按自己的表现自评。</p><div class="grid"><div class="stat"><strong>${s.due}</strong><span>到期复习</span></div><div class="stat"><strong>${s.newRemain}</strong><span>今日可学新卡</span></div><div class="stat"><strong>${done}</strong><span>今日卡片练习次数</span></div></div><div class="actions"><button class="primary" id="daily">开始今日训练</button><button class="secondary" id="random">混合自由练习</button><button class="secondary" id="quickHome" onclick="setPage('quick')">快速刷题 · 单选、多选、判断</button><button class="secondary" id="paceHome" data-pace-topic="observe">心急还是事急？练行动节奏</button><button class="secondary" onclick="setPage('communication')">沟通方法：汇报、判断、接话与协调</button></div><p class="small muted">卡库 ${CARDS.length} 张，已接触 ${s.created} 张。自由练习不受每日新卡限制；完成自评的新卡计入今日已学数量。复习卡按到期时间出现。</p></section>${renderDailyPrinciple()}<section class="panel"><h2>针对 A＋B＋D 的自主回应练习</h2><p>先记录担心的结果，再完成三轮模拟，观察想追加解释的冲动，并用低风险真实交流核对预测。</p><button class="primary" onclick="coachOpen()">进入个人练习</button><h3>反应选择权：先不急着答</h3><div class="scene"><b>遇到突兀或带预设的问题</b><div class="quote">“怎么突然问这个？你指的是哪件具体的事？”</div></div><p>如果是职责内且事实清楚的问题，直接如实回答；如果涉及隐私、错误前提或权限，先澄清、纠正或拒绝。目标是做对判断，而不是一律防备别人。</p><div class="notice"><b>今日微练习：</b>遇到提问时，先默念“我有选择”，然后自然判断是否直接答。不要刻意制造紧张。</div></section>`;bindDailyPrinciple();document.getElementById('daily').onclick=()=>start('daily');document.getElementById('random').onclick=()=>start('mixed')}
+function homeContinuations(){
+ const drafts=[];
+ if(quickState&&quickState.step<quickState.ids.length){
+  const topic=principleForRound(quickState)?.title||COMMUNICATION_LESSONS.find(l=>l.id===quickState.topic)?.title||'快速刷题';
+  const step=quickState.answers[quickState.step]?'查看解析':'作答';
+  drafts.push({kind:'quick',title:topic,stage:`第 ${quickState.step+1}/${quickState.ids.length} 题 · ${step}`,run:resumeQuickPractice});
+ }
+ const card=practiceRead();
+ if(card)drafts.push({kind:'card',title:card.card.question,stage:({own:'先自己回应',pick:'对照策略',rate:'反馈与自评'})[card.phase],run:practiceResume});
+ const saved=dialogueSaved();
+ const dialogue=saved&&dialogueResume(saved.scenario);
+ if(dialogue)drafts.push({kind:'dialogue',title:dialogue.scenario.title,stage:`多轮模拟 · 第 ${dialogue.turn+1} 轮`,run:()=>startDialogue(dialogue.scenario.id)});
+ const coach=data.coach.draft;
+ if(coach)drafts.push({kind:'coach',title:PRACTICES[coach.scenario].title,stage:coach.turn===3?'模拟复盘':`自主回应模拟 · 第 ${coach.turn+1} 轮`,run:coachOpen});
+ const lessons=[...COMMUNICATION_LESSONS];
+ const selected=lessons.findIndex(lesson=>lesson.id===communicationLesson);
+ if(selected>=0)lessons.unshift(...lessons.splice(selected,1));
+ for(const lesson of lessons){
+  const draft=communicationProgress[lesson.id];
+  if(!draft||draft.stage===2||!(draft.stage===1||draft.answers[0].trim()))continue;
+  drafts.push({kind:'lesson',title:lesson.title,stage:draft.stage===1?'沟通方法 · 条件变式':'沟通方法 · 独立回应',run:()=>{
+   communicationLesson=lesson.id;
+   communicationSave();
+   setPage('communication');
+   document.getElementById('communicationStart')?.click();
+  }});
+ }
+ return drafts;
+}
+function renderHomeSpotlight(){
+ const box=document.getElementById('homeSpotlight');
+ if(page!=='home'||storageFault){box.hidden=true;return}
+ const drafts=homeContinuations();
+ const preferred=drafts.find(draft=>draft.kind===lastPracticePage)||drafts[0];
+ const remaining=drafts.filter(draft=>draft!==preferred);
+ const principle=dailyPrinciple();
+ const finishedToday=quickState&&quickState.step===quickState.ids.length&&principleForRound(quickState)?.id===principle.id;
+ box.hidden=false;
+ box.innerHTML=`<div class="home-label">${preferred?'接着练':finishedToday?'今日两题已完成':'今日两题'}</div>
+  <h2 id="homeNextTitle" tabindex="-1">${safe(preferred?preferred.title:principle.title)}</h2>
+  <p class="home-description">${safe(preferred?preferred.stage:finishedToday?'可以回看这次的条件对照和下一步。':'两道题，对照不同条件下的做法。可以随时暂停。')}</p>
+  <div class="home-actions"><span ${preferred?.kind==='card'?'id="practiceResume"':''}><button class="primary" id="homePrimary">${preferred?'继续上次练习':finishedToday?'回看今天两题':'先练两题'}</button></span><a href="#mainNavigation">浏览其他练习</a></div>
+  ${remaining.length?`<details><summary>其他未完成练习（${remaining.length}）</summary><div class="home-drafts">${remaining.map((draft,index)=>`<div ${draft.kind==='card'?'id="practiceResume"':''}><button class="ghost" data-home-resume="${index}">${safe(draft.title)} <span class="muted">· ${safe(draft.stage)}</span></button></div>`).join('')}</div></details>`:''}`;
+ document.getElementById('homePrimary').onclick=()=>{
+  if(preferred){preferred.run();return}
+  if(resumeQuickPractice())return;
+  setPage('quick');
+  if(page==='quick'&&!finishedToday)quickStart(principle.pair);
+ };
+ box.querySelectorAll('[data-home-resume]').forEach(button=>{
+  button.onclick=()=>remaining[Number(button.dataset.homeResume)].run();
+ });
+}
+function focusPracticeResult(id){
+ const target=document.getElementById(id);
+ if(!target)return;
+ requestAnimationFrame(()=>{
+  if(!target.isConnected)return;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ });
+}
+function finishPractice(){
+ setPage('home');
+ focusPracticeResult('homeNextTitle');
+}
+function renderHome(){
+ renderHomeSpotlight();
+ const summary=stats();
+ root.innerHTML=`<section class="panel home-library"><h2>卡片与复习</h2>
+  <p class="muted">${summary.due} 张到期卡片 · 今日可学 ${summary.newRemain} 张新卡</p>
+  <div class="actions"><button class="secondary" id="daily">开始今日卡片</button><button class="ghost" id="random">混合自由练习</button></div>
+  <details id="homeOther"><summary>查看专题与练习方式</summary><div class="actions">
+   <button class="ghost" id="quickHome" onclick="setPage('quick')">自选题型刷题</button>
+   <button class="ghost" id="paceHome" data-pace-topic="observe">心急还是事急？</button>
+   <button class="ghost" onclick="coachOpen()">进入个人练习</button>
+  </div></details>
+ </section>${renderDailyPrinciple({actions:false})}`;
+ bindDailyPrinciple();
+ document.getElementById('daily').onclick=()=>start('daily');
+ document.getElementById('random').onclick=()=>start('mixed');
+}
 function start(kind,ids){requestEpoch++;challengeLevel=null;stopVoice();today=TODAY();source=kind;let due=dueList().map(c=>c.id),fresh=freshList().slice(0,Math.max(0,data.settings.newPerDay-startedToday())).map(c=>c.id);
 if(ids)session=[...ids];else if(kind==='daily')session=[...due,...fresh];else session=[...CARDS.map(x=>x.id)].sort(()=>Math.random()-.5).slice(0,Math.min(10,CARDS.length));
 if(!session.length){alert('目前没有到期卡或新卡。可以选择“混合自由练习”。');return}page='play';nav();advance()}
@@ -64,7 +146,8 @@ function dialogueSave(){
 function dialogueResume(id){
  const s=dialogueSaved();if(!s||s.scenario!==id)return null;
  const sc=SCENARIOS.find(x=>x.id===id);
- if(!sc||typeof s.node!=='string'||!sc.nodes[s.node]||!Number.isInteger(s.turn)||s.turn<0||s.turn>2||!Array.isArray(s.steps))return null;
+ if(!sc||typeof s.node!=='string'||!Object.hasOwn(sc.nodes,s.node)||!Number.isInteger(s.turn)||s.turn<0||s.turn>2||!Array.isArray(s.steps))return null;
+ if(s.selected!=null&&(!Number.isInteger(s.selected)||s.selected<0||s.selected>=sc.nodes[s.node].options.length))return null;
  return {scenario:sc,node:s.node,turn:s.turn,selected:s.selected===null||s.selected===undefined?null:(Number.isInteger(s.selected)?s.selected:null),ready:!!s.ready,draft:typeof s.draft==='string'?s.draft:'',steps:s.steps,referenceOnly:s.referenceOnly===true,finished:false};
 }
 function dialogueClear(){try{sessionStorage.removeItem(DIALOGUE_KEY)}catch(e){}}
