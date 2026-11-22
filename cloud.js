@@ -106,25 +106,52 @@ function cloudCanonical(value){
  return value;
 }
 function cloudSnapshot(value=data){return JSON.stringify(cloudCanonical(validateData(value)))}
-async function cloudHash(value){
- const bytes=new TextEncoder().encode(cloudSnapshot(value));
+async function cloudHash(value,legacyVersion){
+ const validated=validateData(value);
+ // The release label is not part of a learning record's identity.
+ delete validated.appVersion;
+ if(legacyVersion)validated.appVersion=legacyVersion;
+ const bytes=new TextEncoder().encode(JSON.stringify(cloudCanonical(validated)));
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
-function cloudUnchanged(snapshot,raw){return cloudSnapshot()===snapshot&&localStorage.getItem(STORE)===raw}
+async function cloudMatchesBase(value,hash,storedVersion){
+ const baseHash=cloudMeta.baseHash;
+ if(!baseHash)return false;
+ if(hash===baseHash)return true;
+ // Older builds included appVersion. Accept only an exact legacy content match.
+ const versions=new Set([storedVersion,value.appVersion,APP_VERSION]);
+ for(const version of versions){
+  if(typeof version==='string'&&version&&await cloudHash(value,version)===baseHash)return true;
+ }
+ return false;
+}
+function cloudReadCurrentRaw(){
+ if(storageFault)throw Error(storageFault);
+ const raw=localStorage.getItem(STORE);
+ if(raw!==persistedRaw)throw Error('另一个页面已修改学习记录。请保留本页草稿并重新打开应用后再同步。');
+ return raw;
+}
+function cloudSavedSnapshot(raw){
+ const snapshot=cloudSnapshot();
+ if(raw!==null&&snapshot!==cloudSnapshot(JSON.parse(raw)))throw Error('当前练习含未保存的改动，请保存后再同步。');
+ return snapshot;
+}
+function cloudUnchanged(snapshot,raw){return cloudSnapshot()===snapshot&&cloudReadCurrentRaw()===raw}
 function cloudPracticeActive(){return unsavedDirty()||page==='play'||page==='quick'||(!!dialogueState&&!dialogueState.finished)||!!data.coach.draft}
 async function cloudBase(payload,owner){
- cloudMeta.base=payload.revision||0;cloudMeta.baseHash=await cloudHash(payload);cloudMeta.owner=owner;
+ const hash=await cloudHash(payload);
+ if(cloudSession?.user?.id!==owner)throw Error('账号已变化，请重新同步。');
+ cloudMeta.base=payload.revision||0;cloudMeta.baseHash=hash;cloudMeta.owner=owner;
  cloudMeta.lastSync=new Date().toISOString();cloudMeta.enabled=true;cloudMetaWrite();
 }
 function cloudConflict(){cloudFlash='已登录，无需重新登录。云端与本机内容不同，请先导出备份，再选择保留哪一份。';return {status:'conflict'}}
-async function cloudPush(force=false,knownRemote){
- const owner=cloudSession?.user?.id;
- if(!owner)throw Error('请先登录。');
+async function cloudPush(force=false,knownRemote,owner=cloudSession?.user?.id){
+ if(!owner||cloudSession?.user?.id!==owner)throw Error('请先登录。');
  if(cloudMeta.owner&&cloudMeta.owner!==owner&&!force)return cloudConflict();
- const snapshot=cloudSnapshot(),raw=localStorage.getItem(STORE),local=JSON.parse(snapshot);
+ const raw=cloudReadCurrentRaw(),snapshot=cloudSavedSnapshot(raw),local=JSON.parse(snapshot);
  const c=await loadCloudSdk(),remote=knownRemote===undefined?await cloudPull():knownRemote;
- if(!force&&remote&&(!cloudMeta.baseHash||await cloudHash(remote.payload)!==cloudMeta.baseHash))return cloudConflict();
+ if(!force&&remote&&!await cloudMatchesBase(remote.payload,await cloudHash(remote.payload)))return cloudConflict();
  if(!force&&!remote&&cloudMeta.baseHash)return cloudConflict();
  if(!cloudUnchanged(snapshot,raw)||cloudSession?.user?.id!==owner)throw Error('记录在同步期间有变化，请重新同步。');
  const revision=Math.max(local.revision||0,remote?.revision||0)+1;
@@ -142,15 +169,14 @@ async function cloudPush(force=false,knownRemote){
  }
  if(cloudSession?.user?.id!==owner)return {status:'deferred'};
  // A slow acknowledgement must not overwrite edits made while uploading.
- const unchanged=cloudUnchanged(snapshot,raw);
+ const unchanged=cloudSnapshot()===snapshot&&localStorage.getItem(STORE)===raw;
  if(unchanged){const acknowledged=validateData(next),encoded=JSON.stringify(acknowledged);localStorage.setItem(STORE,encoded);data=acknowledged;persistedRaw=encoded;}
  await cloudBase(next,owner);
  if(!unchanged)cloudScheduleSync();
  return {status:'uploaded',revision};
 }
-async function cloudAdopt(remote,snapshot=cloudSnapshot(),raw=localStorage.getItem(STORE)){
- const owner=cloudSession?.user?.id;
- if(!remote?.payload||!owner)throw Error('请先登录并确认云端记录。');
+async function cloudAdopt(remote,snapshot,raw,owner){
+ if(!remote?.payload||!owner||cloudSession?.user?.id!==owner)throw Error('账号已变化，请重新确认云端记录。');
  if(!cloudUnchanged(snapshot,raw))throw Error('本机记录已变化，未采用云端记录，请重新同步。');
  adoptRemote(remote.payload,remote.revision);
  await cloudBase(data,owner);
@@ -160,25 +186,25 @@ async function cloudSync(manual=false){
  if(cloudBusy)return;
  cloudBusy=true;
  try{
-  const snapshot=cloudSnapshot(),raw=localStorage.getItem(STORE);
+  const raw=cloudReadCurrentRaw(),snapshot=cloudSavedSnapshot(raw);
   const session=await cloudEnsureSession(),owner=session?.user?.id;
   if(!owner){if(manual)cloudFlash=cloudAuthState==='paused'?'登录暂未恢复，请先重试恢复登录；无需重复获取验证码。':'请先登录再同步。';return}
   if(cloudMeta.owner&&cloudMeta.owner!==owner){cloudConflict();return}
   const remote=await cloudPull();
-  if(!cloudUnchanged(snapshot,raw))throw Error('本机记录在同步期间有变化，请重新同步。');
+  if(!cloudUnchanged(snapshot,raw)||cloudSession?.user?.id!==owner)throw Error('本机记录或账号在同步期间有变化，请重新同步。');
   if(!remote){
-   const r=await cloudPush(false,null);
+   const r=await cloudPush(false,null,owner);
    if(r.status==='uploaded')cloudFlash='已把本机记录上传到云端。';
   }else{
    const remoteHash=await cloudHash(remote.payload),localHash=await cloudHash(data);
    if(!cloudUnchanged(snapshot,raw)||cloudSession?.user?.id!==owner)throw Error('同步期间记录或账号有变化，请重新同步。');
    if(remoteHash===localHash){
     await cloudBase(data,owner);cloudFlash='本机与云端内容一致。';
-   }else if(cloudMeta.baseHash&&remoteHash===cloudMeta.baseHash){
-    const r=await cloudPush(false,remote);if(r.status==='uploaded')cloudFlash='已上传本机的新记录。';
-   }else if((cloudMeta.baseHash&&localHash===cloudMeta.baseHash)||raw===null){
+   }else if(await cloudMatchesBase(remote.payload,remoteHash)){
+    const r=await cloudPush(false,remote,owner);if(r.status==='uploaded')cloudFlash='已上传本机的新记录。';
+   }else if(raw===null||await cloudMatchesBase(data,localHash,JSON.parse(raw)?.appVersion)){
     if(cloudPracticeActive()){cloudFlash='云端有更新；为保留当前练习，请完成或退出练习后再同步。';return}
-    await cloudAdopt(remote,snapshot,raw);cloudFlash='已采用云端较新的记录。';
+    await cloudAdopt(remote,snapshot,raw,owner);cloudFlash='已采用云端较新的记录。';
    }else cloudConflict();
   }
  }catch(e){cloudFlash='同步未完成：'+cloudErr(e)}
@@ -187,9 +213,22 @@ async function cloudSync(manual=false){
 function cloudScheduleSync(){
  if(!cloudMeta.enabled||!cloudMeta.auto||!cloudClient||!cloudSession)return;
  clearTimeout(cloudSyncTimer);
- cloudSyncTimer=setTimeout(()=>{cloudSync(false)},1800);
+ cloudSyncTimer=setTimeout(()=>{
+  if(!cloudMeta.enabled||!cloudMeta.auto||!cloudSession)return;
+  if(cloudBusy){cloudScheduleSync();return}
+  cloudSync(false);
+ },1800);
 }
 function cloudAfterSave(){cloudScheduleSync()}
+function pauseSyncAfterLocalReset(){
+ clearTimeout(cloudSyncTimer);
+ cloudMeta.enabled=false;
+ cloudMeta.base=0;
+ cloudMeta.baseHash='';
+ cloudMeta.lastSync='';
+ cloudMetaWrite();
+ cloudFlash='本机记录已清空。云端同步已暂停，可在此选择如何恢复。';
+}
 
 // ---- UI -------------------------------------------------------------------
 function renderCloudPanel(){
@@ -201,7 +240,7 @@ function renderCloudPanel(){
   ${signed?`
    <p><b>已登录</b>${cloudLabel()?' · '+safe(cloudLabel()):''}</p>
    <p class="small muted">上次同步：${safe(cloudTime(cloudMeta.lastSync))} · 本机版本 ${data.revision||0} · 云端基准 ${cloudMeta.base}</p>
-   <label class="coach-trigger"><input type="checkbox" id="cloudAuto" ${cloudMeta.auto?'checked':''}> 保存后自动同步</label>
+   <label class="coach-trigger"><input type="checkbox" id="cloudAuto" ${cloudMeta.enabled&&cloudMeta.auto?'checked':''}> 保存后自动同步</label>
    <div class="actions"><button class="primary" id="cloudSyncNow">立即同步</button><button class="secondary" id="cloudPullNow">用云端覆盖本机</button><button class="secondary" id="cloudPushNow">用本机覆盖云端</button><button class="ghost" id="cloudSignOut">退出登录</button></div>
    <div class="actions"><button class="ghost danger" id="cloudDelete">删除云端记录</button></div>
    <p class="small muted">“用云端覆盖本机”会替换本机记录，执行前请先导出备份。“删除云端记录”只删云端，本机保留。</p>
@@ -274,13 +313,14 @@ async function cloudVerifyCode(){
 async function cloudPullNow(){
  if(cloudBusy)return;
  if(!confirm('用云端记录覆盖本机？本机未同步的改动会丢失，建议先导出备份。'))return;
- cloudBusy=true;const snapshot=cloudSnapshot(),raw=localStorage.getItem(STORE);
+ cloudBusy=true;
  try{
-  const session=await cloudEnsureSession();
-  if(!session){cloudFlash='请先登录。';return}
+  const raw=cloudReadCurrentRaw(),snapshot=cloudSnapshot();
+  const owner=(await cloudEnsureSession())?.user?.id;
+  if(!owner){cloudFlash='请先登录。';return}
   const remote=await cloudPull();
   if(!remote){cloudFlash='云端还没有记录，可先点“立即同步”上传本机。';return}
-  await cloudAdopt(remote,snapshot,raw);
+  await cloudAdopt(remote,snapshot,raw,owner);
   cloudFlash='已用云端记录覆盖本机。';
  }catch(e){cloudFlash='恢复未完成：'+cloudErr(e)}
  finally{cloudBusy=false;renderCloudPanel()}

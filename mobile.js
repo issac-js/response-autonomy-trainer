@@ -67,11 +67,14 @@ function keyboardTarget(el){return el&&((el.tagName==='INPUT'&&!/^(checkbox|radi
 // de-duplicate, so one tap still runs the action exactly once.
 function firstTap(el,action){
  if(!el)return;
- let startX=0,startY=0,tracking=false,lastRun=0;
- const run=()=>{const now=Date.now();if(now-lastRun<600)return;lastRun=now;action();keyboardFinish()};
- el.addEventListener('pointerdown',event=>{tracking=true;startX=event.clientX;startY=event.clientY});
+ let startX=0,startY=0,pointerId=null,lastRun=0;
+ const run=()=>{const now=Date.now();if(el.disabled||now-lastRun<600)return;lastRun=now;action();keyboardFinish()};
+ el.addEventListener('pointerdown',event=>{
+  if(el.disabled||!event.isPrimary||event.button!==0)return;
+  pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;
+ });
  el.addEventListener('pointerup',event=>{
-  if(!tracking)return;tracking=false;
+  if(event.pointerId!==pointerId)return;pointerId=null;
   // Do not gate on .keyboard-open: on iOS the class is set from
   // matchMedia('(pointer: coarse)') on focus, which is not guaranteed in the
   // Simulator. Committing on pointerup is safe regardless, because the 10px
@@ -79,7 +82,7 @@ function firstTap(el,action){
   if(Math.hypot(event.clientX-startX,event.clientY-startY)>10)return;
   run();
  });
- el.addEventListener('pointercancel',()=>{tracking=false});
+ el.addEventListener('pointercancel',event=>{if(event.pointerId===pointerId)pointerId=null});
  el.addEventListener('click',run);
 }
 let blurTimer;

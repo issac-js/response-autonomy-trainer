@@ -1,8 +1,8 @@
 // Optional local recording. No speech-recognition service or audio upload.
-let voiceRecorder=null,voiceStream=null,voiceURL=null,voiceGeneration=0,voiceTimer=null,voiceStartedAt=0;
+let voiceRecorder=null,voiceStream=null,voiceURL=null,voiceGeneration=0,voiceTimer=null;
 function stopVoice(){
  voiceGeneration++;clearTimeout(voiceTimer);
- if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();
+ if(voiceRecorder&&voiceRecorder.state!=='inactive'){try{voiceRecorder.stop()}catch(e){/* Release tracks below even if the recorder has stopped. */}}
  if(voiceStream)voiceStream.getTracks().forEach(t=>t.stop());
  voiceRecorder=null;voiceStream=null;
  if(voiceURL){URL.revokeObjectURL(voiceURL);voiceURL=null}
@@ -21,8 +21,11 @@ function mountVoice(id){
    if(generation!==voiceGeneration||!slot.isConnected){stream.getTracks().forEach(t=>t.stop());return}
    voiceStream=stream;const recorder=new MediaRecorder(stream),chunks=[];voiceRecorder=recorder;
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-   recorder.onstop=()=>{clearTimeout(voiceTimer);stream.getTracks().forEach(t=>t.stop());if(voiceStream===stream)voiceStream=null;
+   const startedAt=Date.now();
+   recorder.onstop=()=>{
+    if(voiceStream===stream){stream.getTracks().forEach(t=>t.stop());voiceStream=null}
     if(generation!==voiceGeneration||!slot.isConnected)return;
+    clearTimeout(voiceTimer);
     voiceRecorder=null;voiceURL=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType||'audio/mp4'}));
     const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=voiceURL;audio.setAttribute('aria-label','我的回应录音');
     // iOS/Safari reports duration 0 for MediaRecorder blobs until the metadata is
@@ -35,13 +38,13 @@ function mountVoice(id){
      }
     });
     playback.replaceChildren(audio);
-    const secs=Math.max(1,Math.round((Date.now()-voiceStartedAt)/1000));
+    const secs=Math.max(1,Math.round((Date.now()-startedAt)/1000));
     button.textContent='重新录音';status.textContent='已录 '+secs+' 秒，可回听。';
    };
-   recorder.onerror=()=>{status.textContent='录音中断，可以继续文字训练。';stopVoice();button.textContent='开始录音'};
-   recorder.start();voiceStartedAt=Date.now();button.textContent='停止并回听';status.textContent='正在录音（最长2分钟）';
+   recorder.onerror=()=>{if(generation!==voiceGeneration)return;status.textContent='录音中断，可以继续文字训练。';stopVoice();button.textContent='开始录音'};
+   recorder.start();button.textContent='停止并回听';status.textContent='正在录音（最长2分钟）';
    voiceTimer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},120000);
-  }catch(e){status.textContent=e.name==='NotAllowedError'?'未获得麦克风权限，可以继续文字训练。':'录音暂不可用，可以继续文字训练。';stopVoice()}
+  }catch(e){if(generation!==voiceGeneration)return;status.textContent=e.name==='NotAllowedError'?'未获得麦克风权限，可以继续文字训练。':'录音暂不可用，可以继续文字训练。';stopVoice()}
   finally{button.disabled=false}
  };
 }

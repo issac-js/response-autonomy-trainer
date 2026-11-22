@@ -6,7 +6,8 @@ const result={engine:process.env.RAT_BROWSER||'chromium',tests:[],errors:[],exte
 const allowed=new Set(['index.html','sw.js','manifest.webmanifest','vendor/workbuddy-cloud-sdk.js','assets/icon-180.png','assets/icon-512.png']);
 async function main(){
  fs.mkdirSync(outDir,{recursive:true});
- const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://local').pathname.slice(1)||'index.html';if(!allowed.has(name)){res.writeHead(404);res.end();return}const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.webmanifest':'application/manifest+json','.png':'image/png'};res.writeHead(200,{'content-type':types[path.extname(name)],'cache-control':'no-store'});res.end(fs.readFileSync(path.join(root,name)))});
+ let navigationStatus=200;
+ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://local').pathname.slice(1)||'index.html';if(!allowed.has(name)){res.writeHead(404);res.end();return}if(name==='index.html'&&navigationStatus!==200){res.writeHead(navigationStatus,{'cache-control':'no-store'});res.end('fixture status '+navigationStatus);return}const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.webmanifest':'application/manifest+json','.png':'image/png'};res.writeHead(200,{'content-type':types[path.extname(name)],'cache-control':'no-store'});res.end(fs.readFileSync(path.join(root,name)))});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}/`;
  async function stopServer(){
   if(!server.listening)return;
@@ -299,7 +300,7 @@ async function main(){
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.19\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.19\.1/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
   const {c,p}=await fresh();await p.click('[data-nav=quick]');
@@ -388,6 +389,76 @@ async function main(){
   await p.screenshot({path:path.join(outDir,'collaboration-landscape.png')});assert.match(await p.locator('#lessonPair [data-principle-pair]').textContent(),/先继续/);await p.locator('#lessonPair [data-principle-pair]').click();assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
   await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
  });
+ await test('a persisted first-step answer resumes with a usable confirmation button',async()=>{
+  const {c,p}=await fresh();await p.click('#daily');await p.fill('#reply','这段原话可以继续使用');await p.reload();
+  await p.click('#practiceResume button');assert.equal(await p.inputValue('#reply'),'这段原话可以继续使用');
+  assert.ok(await p.locator('#commitSingle').isEnabled());await p.click('#commitSingle');assert.ok(await p.locator('[data-choice=skip]').isVisible());await c.close();
+ });
+ await test('another tab saving blocks stale automatic and manual uploads, preserving the newer bytes',async()=>{
+  const {c,p}=await fresh();await mockedSync(p);const other=await c.newPage();await other.goto(base);
+  await other.evaluate(()=>{data.writes={current:'另一页的新记录'};save()});
+  await p.evaluate(async()=>{window.pulls=0;window.uploads=0;cloudPull=async()=>{window.pulls++;return null};cloudClient={database:{from:()=>({insert:async()=>{window.uploads++;return {}}})}};await cloudSync(true);await cloudPushNow()});
+  assert.equal(await p.evaluate('window.pulls+window.uploads'),0);assert.match(await p.evaluate('cloudFlash'),/另一个页面/);
+  assert.equal(await p.evaluate('JSON.parse(localStorage.getItem(STORE)).writes.current'),'另一页的新记录');await c.close();
+ });
+ await test('a cloud upload waits for the coach draft to be explicitly saved',async()=>{
+  const {c,p}=await fresh();await mockedSync(p);await p.evaluate(()=>{setPage('coach');coachBegin('book','合成预测',null);window.uploads=0;cloudPull=async()=>null;cloudClient={database:{from:()=>({insert:async({payload})=>{window.uploads++;window.sentDraft=payload.coach.draft.own;return {}}})}}});
+  await p.fill('#coachOwn','尚未保存的原话');await p.evaluate(()=>cloudSync(true));assert.equal(await p.evaluate('window.uploads'),0);assert.match(await p.evaluate('cloudFlash'),/未保存/);
+  await p.click('#coachSaveDraft');await p.evaluate(()=>cloudSync(true));assert.equal(await p.evaluate('window.uploads'),1);assert.equal(await p.evaluate('window.sentDraft'),'尚未保存的原话');await c.close();
+ });
+ await test('a late microphone permission rejection leaves the current recording intact',async()=>{
+  const {c,p}=await fresh();await p.evaluate(()=>{
+   let requests=0;const track={stop:()=>window.trackStops++};window.trackStops=0;
+   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:()=>++requests===1?new Promise((_,reject)=>{window.rejectOld=reject}):Promise.resolve({getTracks:()=>[track]})}});
+   window.MediaRecorder=class{constructor(){this.state='inactive'} start(){this.state='recording'} stop(){this.state='inactive';setTimeout(()=>this.onstop?.(),0)}};
+   start('single',['RA-001']);
+  });await p.locator('#voice-slot summary').click();await p.click('#recordVoice');await p.waitForFunction('!!window.rejectOld');
+  await p.evaluate(()=>start('single',['RA-002']));await p.locator('#voice-slot summary').click();await p.click('#recordVoice');await p.waitForFunction("voiceRecorder?.state==='recording'");
+  await p.evaluate(async()=>{window.rejectOld(new DOMException('denied','NotAllowedError'));await Promise.resolve()});assert.equal(await p.evaluate('window.trackStops'),0);assert.equal(await p.evaluate('voiceRecorder.state'),'recording');
+  await p.click('#practiceBack');assert.equal(await p.evaluate('window.trackStops'),1);await c.close();
+ });
+ await test('upgrading compares legacy cloud baselines in both directions without accepting actual conflicts',async()=>{
+  const {c,p}=await fresh();await mockedSync(p);
+  const outcomes=await p.evaluate(async()=>{
+   const version='0.19.0';save();const old={...data,appVersion:version};
+   cloudMeta.owner='fixture-user';cloudMeta.baseHash=await cloudHash(old,version);
+   data.writes={local:'升级后的本机改动'};save();
+   const remote={payload:old,revision:old.revision,updated_at:'2026-11-08T00:00:00Z'};
+   cloudPull=async()=>remote;let uploaded;
+   cloudClient={database:{from:()=>({update:row=>{uploaded=row.payload;const query={eq:()=>query,select:async()=>({data:[{revision:row.revision}]})};return query}})}};
+   await cloudSync();const upload=uploaded?.writes.local;
+   const baselined={...uploaded,appVersion:version};const raw=JSON.stringify(baselined);localStorage.setItem(STORE,raw);persistedRaw=raw;data=validateData(baselined);
+   cloudMeta.baseHash=await cloudHash(baselined,version);
+   const payload={...data,revision:data.revision+1,writes:{remote:'云端更新'}};
+   cloudPull=async()=>({payload,revision:payload.revision});await cloudSync();
+   const adopted=data.writes.remote;const backup=JSON.parse(localStorage.getItem(STORE+'-before-remote')).writes.local;
+   data.writes={local:'未同步的本机更新'};save();const different={...data,writes:{remote:'不同的云端更新'}};
+   cloudPull=async()=>({payload:different,revision:different.revision});await cloudSync();
+   return {upload,adopted,backup,conflict:cloudFlash,kept:data.writes.local};
+  });
+  assert.equal(outcomes.upload,'升级后的本机改动');assert.equal(outcomes.adopted,'云端更新');assert.equal(outcomes.backup,outcomes.upload);
+  assert.match(outcomes.conflict,/内容不同/);assert.equal(outcomes.kept,'未同步的本机更新');await c.close();
+ });
+ await test('local reset cancels automatic uploads and keeps the cloud snapshot available for explicit recovery',async()=>{
+  const {c,p}=await fresh();await p.click('[data-nav=settings]');await mockedSync(p);
+  await p.evaluate(async()=>{data.writes={keep:'云端应保留'};save();window.remoteFixture=JSON.parse(JSON.stringify(data));await cloudBase(window.remoteFixture,'fixture-user');cloudMeta.auto=true;window.uploads=0;cloudClient={};cloudPull=async()=>({payload:window.remoteFixture,revision:window.remoteFixture.revision});cloudPush=async()=>{window.uploads++;return {status:'uploaded'}};cloudScheduleSync();renderCloudPanel()});
+  await p.click('#reset');assert.equal(await p.evaluate('cloudMeta.enabled'),false);assert.equal(await p.locator('#cloudAuto').isChecked(),false);
+  await p.evaluate(async()=>{await restoreCloudSession();await cloudSync(true)});
+  assert.equal(await p.evaluate('window.uploads'),0);assert.match(await p.evaluate('cloudFlash'),/内容不同/);assert.equal(await p.evaluate('window.remoteFixture.writes.keep'),'云端应保留');
+  await p.click('#cloudPullNow');await p.waitForFunction("data.writes.keep==='云端应保留'");assert.ok(await p.locator('#exportRemoteSnapshot').isVisible());await c.close();
+ });
+ await test('primary practice action ignores right clicks and still handles a normal activation',async()=>{
+  const {c,p}=await fresh({isMobile:false,hasTouch:false,viewport:{width:950,height:850}});await p.click('#daily');await p.fill('#reply','先核对事实');
+  await p.click('#commitSingle',{button:'right'});assert.equal(await p.evaluate('phase'),'own');await p.click('#commitSingle');assert.equal(await p.evaluate('phase'),'pick');await c.close();
+ });
+ await test('installed shell handles gateway outage while preserving access-denied responses',async()=>{
+  const {c,p}=await fresh({serviceWorkers:'allow'});
+  try{
+   await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
+   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'0.19.1');
+   navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
+  }finally{navigationStatus=200;await c.close()}
+ });
  await test('installed shell opens offline and keeps unrelated caches',async()=>{
   const {c,p}=await fresh({serviceWorkers:'allow'});
   await p.evaluate(async()=>{await navigator.serviceWorker.ready;await caches.open('unrelated-fixture-cache')});
@@ -399,7 +470,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'0.19.0');
+  assert.equal(await p.evaluate('APP_VERSION'),'0.19.1');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();

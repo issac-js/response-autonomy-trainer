@@ -1,5 +1,5 @@
 // Persistence and migration are independent of UI and scheduler internals.
-const STORE='response-autonomy-v01', APP_VERSION='0.19.0';
+const STORE='response-autonomy-v01', APP_VERSION='0.19.1';
 const TODAY=()=>new Date().toLocaleDateString('sv-SE');
 const defaultData=()=>({version:1,schemaVersion:3,appVersion:APP_VERSION,revision:0,created:new Date().toISOString(),settings:{newPerDay:5,timer:false,showReason:true},cards:{},history:[],writes:{},dialogueHistory:[],coach:newCoach()});
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -48,13 +48,13 @@ function validateData(obj){
 }
 let data=defaultData(), persistedRaw=null, storageFault='', pendingBackup=null;
 try{persistedRaw=localStorage.getItem(STORE);if(persistedRaw!==null)data=validateData(JSON.parse(persistedRaw))}catch(e){storageFault='已有记录无法读取：'+e.message+'。原始内容已保留，请先导出原始记录，再导入有效备份。'}
-function save(){
+function save({sync=true}={}){
  try{
   if(storageFault)throw Error(storageFault);
   if(localStorage.getItem(STORE)!==persistedRaw)throw Error('另一个页面已修改学习记录。请先导出本页未保存记录，再重新打开应用，避免覆盖较新的进度。');
   const next=validateData({...data,revision:(data.revision||0)+1}),raw=JSON.stringify(next);
   localStorage.setItem(STORE,raw);persistedRaw=raw;data=next;
- if(typeof cloudAfterSave==='function')cloudAfterSave();
+ if(sync&&typeof cloudAfterSave==='function')cloudAfterSave();
  return true;
  }catch(e){pendingBackup=JSON.stringify(data);try{data=persistedRaw?validateData(JSON.parse(persistedRaw)):defaultData()}catch(_){}alert('保存未完成：'+e.message+' 当前练习仍留在页面，可重试或在设置中导出未保存记录。');return false}
 }
