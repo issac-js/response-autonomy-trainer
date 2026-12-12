@@ -406,6 +406,33 @@ const COMMUNICATION_LESSONS=[
    ]
   ],
   "transfer": "可以只做纸面模拟；愿意时在一次低风险协作中，说明一个关键依据，再商量一个明确的下一步。无需制造反问或争论。"
+ },
+ {
+  "id": "delivery",
+  "title": "职场交接 · 守住底线，协商做法",
+  "why": "准确性和必要核验要守住。交付的顺序和形式可以按实际用途协商。把未完成的部分和下一次更新时间讲清，让接手的人知道现在能用什么。",
+  "steps": [
+   "先确认哪些信息必须核实，接手方才能据此行动。",
+   "弄清自己要核对什么，谁需要使用或确认。",
+   "把当前能交付的内容、用途和下一步说清。",
+   "完成约定和必要交接。出现影响后续工作的具体问题，再处理那一处。"
+  ],
+  "scene": "两个部门共用一份报告，由你核对关键数据并交接。接收方希望提前拿到数据做准备。数据已核对，对方同意先收核心内容，排版稿下午四点前补发。你确认来得及。",
+  "prompt": "你会先发什么？请用一两句话和接收方确认接下来的安排。",
+  "example": "关键数据已核对，我先发核心内容供你们准备。排版稿我四点前补发，到时请确认收到了。",
+  "variants": [
+   [
+    "unverified",
+    "换到交接前：两项关键数据仍待核对，对方希望你先发，并把整份报告标成“已确认”。其余已核对的数据可以单独用于准备。你能在下午三点前更新核对进度。",
+    "两项还在核对。我先发能用于准备的已核对部分，把这两项标明待核，暂不用于汇总。我三点前更新核对进度。"
+   ],
+   [
+    "correction",
+    "换到交接后：约定的资料都发了，接收方已确认可用。有人说你“太较真”，没指出具体问题。后来接收方指出报告有一项数据与原表不一致，影响了汇总。两个时点分别怎么处理？",
+    "只有评价时，我可以先结束解释。收到具体差异后，可以说“我来核对这一项。确认后我会发更正版，也会通知已经使用这项数据的同事。”"
+   ]
+  ],
+  "transfer": "下次有合适的日常交接时，试着讲清一项：现在能用什么，谁在什么时候接着处理。也可以只做纸面模拟。"
  }
 ];
 // Six-step review adapted from incident-analysis; everyday examples authored here.
@@ -649,6 +676,22 @@ const COMMUNICATION_GUIDES={
     "现有授权已覆盖且条件满足，可以据此处理。稳妥意味着依据条件判断，不是所有事项都再向上确认。"
    ]
   }
+ },
+ "delivery": {
+  "memory": "**核验要求守住，交付安排可以商量。**",
+  "information": "先确认接手方当前要用什么、哪些数据已经核对，以及剩余工作由谁跟进、何时更新。涉及实际决定时，把待核信息的使用限制讲清。",
+  "boundary": "回看自己的表达时，可以对照三个问题。**核验状态讲清了吗？替代安排能供对方使用吗？必要的更新或交接有着落吗？** 有些承诺要等核对才做得出，可以先约定更新时间。",
+  "fallback": "约定事项已完成，接手方能继续，又没有新的具体问题时，即使还有点不舒服，也可以结束解释。发现会影响接手的差错时，核对后及时更正，并同步受影响的人。",
+  "variants": {
+   "unverified": [
+    "两项待核数据的结果，以及正式汇总是否需要调整时间，还要确认。",
+    "标注“已确认”会影响下游判断。**如实说明状态，先交付可独立使用的部分，再约定进度更新时间。** 如果对方必须等完整数据才能汇总，就一起协调汇总安排。"
+   ],
+   "correction": [
+    "差异的原因、正确数值和受影响范围还要核实。",
+    "普通评价本身没有提出新的待办。**接手方给出的具体差异会影响汇总，值得重新打开这一项。** 核实后同步必要的人，把更正交接清楚。"
+   ]
+  }
  }
 };
 const COMMUNICATION_PRINCIPLES=[
@@ -708,7 +751,7 @@ function communicationSave(){try{sessionStorage.setItem(COMMUNICATION_KEY,JSON.s
 function renderCommunication(){
  const lesson=COMMUNICATION_LESSONS.find(x=>x.id===communicationLesson)||COMMUNICATION_LESSONS[0];
  const s=communicationProgress[lesson.id]||={stage:0,answers:['',''],variant:lesson.variants[0][0]},variant=lesson.variants.find(v=>v[0]===s.variant);
- root.innerHTML=renderDailyPrinciple()+`<section class="panel"><h2>沟通方法 · 先理解，再练习</h2><p>每次只练一个小动作。允许紧张、重复、跳过或休息；不按焦虑下降升级，也不要求每句话都完美。</p>${renderPaceGuide(lesson.id)}${renderLessonPair(lesson.id)}<details id="communicationPrinciples"><summary>常用判断提醒 · 什么时候用？</summary><p class="learning-memory">先稳住，再看事实；抓住目标，分清轻重；合理设界，有责修复；条件变了，就调整。</p>${COMMUNICATION_PRINCIPLES.map(p=>`<p><b>${safe(p.label)}</b><br>${safe(p.when)}</p><button class="ghost" data-principle="${p.topic}">练一练：${safe(p.label)}</button>`).join('')}</details><label for="communicationLesson">选择能力</label><select id="communicationLesson">${COMMUNICATION_LESSONS.map(x=>`<option value="${x.id}" ${x.id===lesson.id?'selected':''}>${safe(x.title)}</option>`).join('')}</select><details ${s.stage===0?'open':''}><summary>先记一句，再看怎么做</summary><h3>${safe(lesson.title)}</h3><p>${safe(lesson.why)}</p><p class="learning-memory">${mdBold(COMMUNICATION_GUIDES[lesson.id].memory)}</p><ol>${lesson.steps.map(x=>`<li>${safe(x)}</li>`).join('')}</ol></details><details><summary>怎么练更轻松？</summary><p>先在这里模拟；愿意时，在熟悉、安全的交流里试一个小动作。可以重复、休息或只做模拟，不用等到完全不紧张才开始。这个工具不代替心理治疗。</p><p>有情绪很正常，不用压住它。试着理解对方，也可以保留自己的需要。私事可以不展开，该如实说明的工作安排要讲清。</p></details>${s.stage<2?`<button class="primary" id="communicationStart">${s.answers[s.stage].trim()||s.stage>0?'继续表达练习':'开始表达练习'}</button>`:''}</section><section class="panel" ${!communicationPracticing&&s.stage<2?'hidden':''}><span class="pill">${s.stage===0?'独立回应':s.stage===1?'改变条件后重答':'本次模拟完成'}</span><h2 ${s.stage===2?'id="communicationOutcome" tabindex="-1"':communicationPracticing?'data-practice-focus':''}>${s.stage===0?'先写自己的判断和原话':s.stage===1?'条件变了，还用原来的说法吗？':'练习完成，带走一步'}</h2>${s.stage===2?'':`<p class="scene">${safe(lesson.scene)}</p>${s.stage>0?`<details><summary>回看第一轮原话与一种示范</summary><p class="quote-reply">${safe(s.answers[0])}</p><p>${safe(lesson.example)}</p><p class="small muted">示范不是标准答案，也不证明对方一定会这样回应。</p></details>`:''}`}${s.stage===1?`<label for="communicationVariant">改变一个条件</label><select id="communicationVariant">${lesson.variants.map(v=>`<option value="${v[0]}" ${v[0]===s.variant?'selected':''}>${safe(v[1])}</option>`).join('')}</select><p class="notice">${safe(variant[1])}</p>`:''}${s.stage<2?`<label for="communicationOwn">${s.stage===0?safe(lesson.prompt):'情况变了：你会改哪一步？现在怎么说？'}</label><textarea id="communicationOwn" ${unsavedAttrs('communication',lesson.id,String(s.stage)+':'+s.variant,'own')} maxlength="1200" placeholder="写自己的判断和一两句回应；可以保留不确定。">${safe(s.answers[s.stage])}</textarea><div class="actions"><button class="primary" id="communicationCommit" ${s.answers[s.stage].trim()?'':'disabled'}>${s.stage===0?'确认原话 · 看条件变化':'确认调整 · 查看复盘'}</button></div>`:`<div class="learning-keynote"><span class="learning-label">下次可以试一步</span><p>${safe(lesson.transfer)}</p></div><div class="actions"><button class="primary" id="communicationDone">完成，回首页</button><button class="secondary" id="communicationAgain">换个条件再练</button></div>${communicationGuide(lesson,variant)}<details><summary>回看两轮原话和条件</summary><p>${safe(lesson.scene)}</p><p class="quote-reply">${safe(s.answers[0])}</p><p>${safe(variant[1])}</p><p class="quote-reply">${safe(s.answers[1])}</p></details><button class="ghost" id="communicationTransfer">填写真实交流计划</button>`}<p class="small muted" id="communicationStatus" role="status">${communicationStorageOK?'当前课程只在本标签页暂存，不写入学习记录、不进入备份或云同步。真实计划需另行明确保存。':'暂存不可用，请自行保留需要的文字；关闭或刷新页面可能丢失。'}</p>${s.stage<2?'<button class="ghost" id="communicationRest">暂存并休息</button>':''}</section>`;
+ root.innerHTML=renderDailyPrinciple()+`<section class="panel"><h2>沟通方法 · 先理解，再练习</h2><p>每次只练一个小动作。允许紧张、重复、跳过或休息；不按焦虑下降升级，也不要求每句话都完美。</p>${renderPaceGuide(lesson.id)}<details id="communicationPrinciples"><summary>常用判断提醒 · 什么时候用？</summary><p class="learning-memory">先稳住，再看事实；抓住目标，分清轻重；合理设界，有责修复；条件变了，就调整。</p>${COMMUNICATION_PRINCIPLES.map(p=>`<p><b>${safe(p.label)}</b><br>${safe(p.when)}</p><button class="ghost" data-principle="${p.topic}">练一练：${safe(p.label)}</button>`).join('')}</details><label for="communicationLesson">选择能力</label><select id="communicationLesson">${COMMUNICATION_LESSONS.map(x=>`<option value="${x.id}" ${x.id===lesson.id?'selected':''}>${safe(x.title)}</option>`).join('')}</select>${renderLessonPair(lesson.id)}<details ${s.stage===0?'open':''}><summary>先记一句，再看怎么做</summary><h3>${safe(lesson.title)}</h3><p>${safe(lesson.why)}</p><p class="learning-memory">${mdBold(COMMUNICATION_GUIDES[lesson.id].memory)}</p><ol>${lesson.steps.map(x=>`<li>${safe(x)}</li>`).join('')}</ol></details><details><summary>怎么练更轻松？</summary><p>先在这里模拟；愿意时，在熟悉、安全的交流里试一个小动作。可以重复、休息或只做模拟，不用等到完全不紧张才开始。这个工具不代替心理治疗。</p><p>有情绪很正常，不用压住它。试着理解对方，也可以保留自己的需要。私事可以不展开，该如实说明的工作安排要讲清。</p></details>${s.stage<2?`<button class="primary" id="communicationStart">${s.answers[s.stage].trim()||s.stage>0?'继续表达练习':'开始表达练习'}</button>`:''}</section><section class="panel" ${!communicationPracticing&&s.stage<2?'hidden':''}><span class="pill">${s.stage===0?'独立回应':s.stage===1?'改变条件后重答':'本次模拟完成'}</span><h2 ${s.stage===2?'id="communicationOutcome" tabindex="-1"':communicationPracticing?'data-practice-focus':''}>${s.stage===0?'先写自己的判断和原话':s.stage===1?'条件变了，还用原来的说法吗？':'练习完成，带走一步'}</h2>${s.stage===2?'':`<p class="scene">${safe(lesson.scene)}</p>${s.stage>0?`<details><summary>回看第一轮原话与一种示范</summary><p class="quote-reply">${safe(s.answers[0])}</p><p>${safe(lesson.example)}</p><p class="small muted">示范不是标准答案，也不证明对方一定会这样回应。</p></details>`:''}`}${s.stage===1?`<label for="communicationVariant">改变一个条件</label><select id="communicationVariant">${lesson.variants.map(v=>`<option value="${v[0]}" ${v[0]===s.variant?'selected':''}>${safe(v[1])}</option>`).join('')}</select><p class="notice">${safe(variant[1])}</p>`:''}${s.stage<2?`<label for="communicationOwn">${s.stage===0?safe(lesson.prompt):'情况变了：你会改哪一步？现在怎么说？'}</label><textarea id="communicationOwn" ${unsavedAttrs('communication',lesson.id,String(s.stage)+':'+s.variant,'own')} maxlength="1200" placeholder="写自己的判断和一两句回应；可以保留不确定。">${safe(s.answers[s.stage])}</textarea><div class="actions"><button class="primary" id="communicationCommit" ${s.answers[s.stage].trim()?'':'disabled'}>${s.stage===0?'确认原话 · 看条件变化':'确认调整 · 查看复盘'}</button></div>`:`<div class="learning-keynote"><span class="learning-label">下次可以试一步</span><p>${safe(lesson.transfer)}</p></div><div class="actions"><button class="primary" id="communicationDone">完成，回首页</button><button class="secondary" id="communicationAgain">换个条件再练</button></div>${communicationGuide(lesson,variant)}<details><summary>回看两轮原话和条件</summary><p>${safe(lesson.scene)}</p><p class="quote-reply">${safe(s.answers[0])}</p><p>${safe(variant[1])}</p><p class="quote-reply">${safe(s.answers[1])}</p></details><button class="ghost" id="communicationTransfer">填写真实交流计划</button>`}<p class="small muted" id="communicationStatus" role="status">${communicationStorageOK?'当前课程只在本标签页暂存，不写入学习记录、不进入备份或云同步。真实计划需另行明确保存。':'暂存不可用，请自行保留需要的文字；关闭或刷新页面可能丢失。'}</p>${s.stage<2?'<button class="ghost" id="communicationRest">暂存并休息</button>':''}</section>`;
  bindDailyPrinciple();
  const start=document.getElementById('communicationStart');if(start){start.hidden=communicationPracticing;firstTap(start,()=>{communicationPracticing=true;renderCommunication()})}
  document.getElementById('communicationLesson').onchange=e=>{communicationLesson=e.target.value;communicationSave();renderCommunication()};

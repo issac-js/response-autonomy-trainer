@@ -166,7 +166,7 @@ async function main(){
   assert.equal(await p.locator('#quickFeedback ol li').count(),3);await p.evaluate(()=>{quickNext();quickNext()});assert.equal(await p.evaluate('quickState.step'),1);
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
- await test('all 96 quick questions give answers and explanations without scheduling a review',async()=>{
+ await test('all quick questions give answers and explanations without scheduling a review',async()=>{
   const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
   const ids=await p.evaluate('QUICK_BANK.map(q=>q.id)');for(const id of ids){
    await p.evaluate(id=>quickStart([id]),id);const picks=await p.evaluate(id=>quickQuestion(id).correct,id);
@@ -300,7 +300,7 @@ async function main(){
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.20\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.21\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
   const {c,p}=await fresh();await p.click('[data-nav=quick]');
@@ -388,6 +388,59 @@ async function main(){
   for(const viewport of [{width:320,height:568},{width:844,height:390}]){await p.setViewportSize(viewport);await p.addStyleTag({content:'body,button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
   await p.screenshot({path:path.join(outDir,'collaboration-landscape.png')});assert.match(await p.locator('#lessonPair [data-principle-pair]').textContent(),/先继续/);await p.locator('#lessonPair [data-principle-pair]').click();assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
   await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
+ });
+ await test('coordination handoff pair leads to independent replies and shows when to reopen a completed handoff',async()=>{
+  const {c,p}=await fresh({viewport:{width:320,height:568}});
+  const before=await p.evaluate('localStorage.getItem(STORE)');
+  await p.addStyleTag({content:'body,button{font-size:20px}'});
+  await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
+  await p.locator('#lessonPair summary').click();await p.locator('#lessonPair [data-principle-pair]').click();
+  assert.deepEqual((await p.evaluate('quickState.ids')).sort(),['Q97','Q98']);
+  for(let i=0;i<2;i++){
+   assert.equal(await p.locator('#quickFeedback').count(),0);
+   const picks=await p.evaluate('quickQuestion(quickState.ids[quickState.step]).correct');
+   for(const n of picks)await p.click(`[data-quick-choice="${n}"]`);
+   await p.click('#quickSubmit');assert.equal(await p.locator('#principleComparison').count(),0);await p.click('#quickNext');
+  }
+  const comparison=p.locator('#principleComparison');
+  assert.match(await comparison.textContent(),/约定更新时间/);
+  assert.equal(await comparison.locator('details p').isVisible(),false);
+  await comparison.locator('details summary').click();
+  assert.match(await comparison.locator('details p').innerText(),/核对、更正并通知受影响的人/);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await comparison.locator('[data-principle-lesson]').click();
+  assert.equal(await p.inputValue('#communicationLesson'),'delivery');
+  await p.click('#communicationStart');
+  assert.equal(await p.getByText('回看第一轮原话与一种示范',{exact:true}).count(),0);
+  const first='核心数据已经核对，我先发可用部分，排版稿四点前补发。';
+  await p.fill('#communicationOwn',first);await p.click('#communicationCommit');
+  const second='两项数据待核，我先发已核对部分，三点前更新核对进度。';
+  await p.fill('#communicationOwn',second);await p.reload();await p.click('#homePrimary');
+  assert.equal(await p.inputValue('#communicationVariant'),'unverified');
+  assert.equal(await p.inputValue('#communicationOwn'),second);
+  await p.click('#communicationCommit');await p.locator('#communicationGuide summary').click();
+  assert.match(await p.locator('#communicationGuide').innerText(),/核验状态讲清了吗/);
+  await p.click('#communicationAgain');
+  assert.equal(await p.inputValue('#communicationVariant'),'correction');
+  await p.fill('#communicationOwn','普通评价可以不继续解释。具体差异先核对，确认后发更正版。');
+  await p.click('#communicationCommit');await p.locator('#communicationGuide summary').click();
+  assert.match(await p.locator('#communicationGuide').innerText(),/具体差异会影响汇总/);
+  assert.equal(await p.evaluate('communicationProgress.delivery.answers[0]'),first);
+  await p.click('#communicationDone');assert.equal(await p.evaluate('page'),'home');
+  assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+ });
+ await test('coordination handoff entry preserves unfinished choices and the source lesson draft',async()=>{
+  const {c,p}=await fresh();
+  await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
+  await p.click('#communicationStart');await p.fill('#communicationOwn','已有的协调课草稿');await p.click('#practiceBack');
+  await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q01','Q66']));
+  await p.click('[data-quick-choice="1"]');const pending=await p.evaluate('JSON.stringify(quickState)');await p.click('#practiceBack');
+  await p.click('[data-nav=communication]');await p.locator('#lessonPair summary').click();
+  await p.locator('#lessonPair [data-principle-lesson]').click();assert.equal(await p.inputValue('#communicationLesson'),'delivery');
+  await p.locator('#lessonPair summary').click();await p.locator('#lessonPair').getByRole('button',{name:'先继续上次刷题',exact:true}).click();
+  await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),pending);await p.click('#practiceBack');
+  await p.reload();await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
+  await p.click('#communicationStart');assert.equal(await p.inputValue('#communicationOwn'),'已有的协调课草稿');await c.close();
  });
  await test('a persisted first-step answer resumes with a usable confirmation button',async()=>{
   const {c,p}=await fresh();await p.click('#daily');await p.fill('#reply','这段原话可以继续使用');await p.reload();
@@ -481,7 +534,7 @@ async function main(){
   const {c,p}=await fresh({serviceWorkers:'allow'});
   try{
    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
-   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'0.20.0');
+   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'0.21.0');
    navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
   }finally{navigationStatus=200;await c.close()}
  });
@@ -496,7 +549,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'0.20.0');
+  assert.equal(await p.evaluate('APP_VERSION'),'0.21.0');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();

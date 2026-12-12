@@ -35,7 +35,10 @@ function bindDailyPrinciple(){
   communicationLesson=button.dataset.principleLesson;communicationSave();setPage('communication');
  });
 }
-function renderPrincipleComparison(p){return `<section id="principleComparison" aria-label="两种条件的对照"><h3>同一提醒，为什么换一种做法？</h3><p>${safe(p.contrast)}</p><p class="learning-memory">${safe(p.memory)}</p><button class="secondary" data-principle-lesson="${safe(p.topic)}">去练独立表达与条件变化</button></section>`}
+function renderPrincipleComparison(p){
+ const followUp=p.followUp?`<details><summary>交接完成后，还要回应吗？</summary><p>${safe(p.followUp)}</p></details>`:'';
+ return `<section id="principleComparison" aria-label="两种条件的对照"><h3>同一提醒，为什么换一种做法？</h3><p>${safe(p.contrast)}</p><p class="learning-memory">${safe(p.memory)}</p>${followUp}<button class="secondary" data-principle-lesson="${safe(p.topic)}">去练独立表达与条件变化</button></section>`;
+}
 
 // Optional rhythm scaffold: reuse courses, pair submission and draft protection.
 const PACE_GUIDES=[
@@ -56,10 +59,25 @@ function openPaceGuide(topic='observe'){
 
 // Extra case pairs share the same registration and unfinished-round protection.
 const EXTRA_PRACTICE_PAIRS=[
- {id:'collaboration-authority',topic:'clarify',title:'需要确认，还是已有授权？',memory:'讲清一个依据，商量一个下一步。',pair:['Q92','Q94'],contrast:'一题已有明确确认要求，应说明规则并商量联系与跟进；另一题书面授权已覆盖且条件满足，可以据此处理并同步分工。是否确认取决于规则、权限和风险，不从反问猜动机。',action:'在低风险协作或纸面模拟中，说清一个关键顾虑或依据，商量谁做什么；信息够用后即可结束重复解释。'}
+ {
+  id:'collaboration-authority',topic:'clarify',title:'需要确认，还是已有授权？',
+  summary:'用两种权限条件练判断（可选）',intro:'一次反问不能证明对方拒绝或已有办法。先核对疑问，讲清必要依据；规则与授权不同，下一步也应不同。',button:'练需要确认与已有授权两题',
+  memory:'讲清一个依据，商量一个下一步。',pair:['Q92','Q94'],
+  contrast:'一题已有明确确认要求，应说明规则并商量联系与跟进；另一题书面授权已覆盖且条件满足，可以据此处理并同步分工。是否确认取决于规则、权限和风险，不从反问猜动机。',
+  action:'在低风险协作或纸面模拟中，说清一个关键顾虑或依据，商量谁做什么；信息够用后即可结束重复解释。'
+ },
+ {
+  id:'delivery-standards',topic:'delivery',relatedTopic:'coordinate',title:'职场交接：哪些能商量？',
+  summary:'职场交接 · 练原则与变通（可选）',intro:'接手方希望提前拿到报告。先想清他们现在需要什么，再决定能调整哪些交付安排。',button:'练两种交接条件',
+  memory:'核验要求守住，交付安排可以商量。',pair:['Q97','Q98'],
+  contrast:'关键数据已核对，接手方也同意先收核心内容，可以先交可用部分，按约补齐。关键数据待核时，先交可独立使用的内容，如实标注状态，并约定更新时间。',
+  followUp:'约定和交接都完成后，只有一句“太较真”，可以结束解释。如果接手方指出会影响后续工作的一处差错，就核对、更正并通知受影响的人。',
+  action:'下次有合适的交接时，试着说清现在能用什么，再和对方确认由谁在什么时候更新。也可以只做纸面模拟。'
+ }
 ];
 function renderLessonPair(topic){
- const p=EXTRA_PRACTICE_PAIRS.find(p=>p.topic===topic);if(!p)return '';
+ const p=EXTRA_PRACTICE_PAIRS.find(p=>p.topic===topic||p.relatedTopic===topic);if(!p)return '';
  const pending=quickState&&quickState.step<quickState.ids.length;
- return `<details id="lessonPair"><summary>用两种权限条件练判断（可选）</summary><p class="learning-memory">${safe(p.memory)}</p><p>一次反问不能证明对方拒绝或已有办法。先核对疑问，讲清必要依据；规则与授权不同，下一步也应不同。</p><button class="secondary" data-principle-pair="${safe(p.id)}">${pending?'先继续上次刷题':'练需要确认与已有授权两题'}</button><p class="small muted">${pending?'已有未完成快练，先带你回继续入口，不替换本轮。':'每题先答后解释，完整两题后再看条件对照。'}也可以直接开始下方自主表达，不用全部做完。</p></details>`;
+ const direct=p.relatedTopic===topic?`<button class="ghost" data-principle-lesson="${safe(p.topic)}">用自己的话练职场交接</button>`:'';
+ return `<details id="lessonPair"><summary>${safe(p.summary)}</summary><p class="learning-memory">${safe(p.memory)}</p><p>${safe(p.intro)}</p><div class="actions"><button class="secondary" data-principle-pair="${safe(p.id)}">${pending?'先继续上次刷题':safe(p.button)}</button>${direct}</div><p class="small muted">${pending?'已有未完成快练，可以先接着做。':'每题先答后解释，两题完成后看条件对照。'}</p></details>`;
 }
