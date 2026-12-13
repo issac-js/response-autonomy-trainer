@@ -1,0 +1,3 @@
+78c8adbd1403770a7aaf32dd9cefae802dee6d8022a27908f3e239560b35cd5e  response-autonomy-trainer-v0.22.0-static.zip
+1c1080812955a97045d0eea53daaa3c6bf47346450bcf486c9b6c579c22da9b2  response-autonomy-trainer-v0.22.0.patch
+5383c925145cfa8c22c3b941fec47a6e47d691965451351dd2e54743be5fbcc7  WORKBUDDY_RELEASE_v0.22.0.md
