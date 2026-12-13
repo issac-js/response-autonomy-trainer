@@ -6,4 +6,6 @@
 
 六道本地题还涵盖收款信息变更、按用途控制资料共享、误发后的报告与止损，以及可直接处理的普通合作。共 17 课、34 个变式、108 道快练题。沿用未完成练习和按标签页暂存。主学习 JSON、FSRS 与同步协议沿用现有结构。
 
-WorkBuddy 从 GitHub 的 `v0.22.0` 发布页取白名单静态包或重建源码。核对同一提交的 core、Chromium、WebKit，随后备份线上实际版本整包与匹配的 Service Worker，再按 `WORKBUDDY_RELEASE_v0.22.0.md` 发布和验收。回滚涉及新版课的临时进度时，先另行保留需要的原话和选择记录。
+本地通过 87 项核心与契约检查、81 项 Chromium readiness、7 项 HTTP 检查。使用白名单 ZIP 模拟从 v0.21.0 升级到 v0.22.0、断网重开和回滚，学习记录字节一致。真实 WorkBuddy 环境和 iPhone 真机由发布验收覆盖。
+
+WorkBuddy 从 GitHub 的 `downloads/v0.22.0` 分支取白名单静态包，源码以 `v0.22.0` 标签为准。核对同一提交的 core、Chromium、WebKit，随后备份线上实际版本整包与匹配的 Service Worker，再按 `WORKBUDDY_RELEASE_v0.22.0.md` 发布和验收。回滚涉及新版课的临时进度时，先另行保留需要的原话和选择记录。
