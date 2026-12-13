@@ -1,0 +1,5 @@
+# Preserve the bytes covered by the published download checksums.
+SHA256SUMS-downloads.txt -text
+*.patch -text
+WORKBUDDY_RELEASE_*.md -text
+*.zip binary
