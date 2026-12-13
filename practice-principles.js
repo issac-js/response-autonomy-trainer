@@ -68,16 +68,28 @@ const EXTRA_PRACTICE_PAIRS=[
  },
  {
   id:'delivery-standards',topic:'delivery',relatedTopic:'coordinate',title:'职场交接：哪些能商量？',
+  directLabel:'用自己的话练职场交接',
   summary:'职场交接 · 练原则与变通（可选）',intro:'接手方希望提前拿到报告。先想清他们现在需要什么，再决定能调整哪些交付安排。',button:'练两种交接条件',
   memory:'核验要求守住，交付安排可以商量。',pair:['Q97','Q98'],
   contrast:'关键数据已核对，接手方也同意先收核心内容，可以先交可用部分，按约补齐。关键数据待核时，先交可独立使用的内容，如实标注状态，并约定更新时间。',
   followUp:'约定和交接都完成后，只有一句“太较真”，可以结束解释。如果接手方指出会影响后续工作的一处差错，就核对、更正并通知受影响的人。',
   action:'下次有合适的交接时，试着说清现在能用什么，再和对方确认由谁在什么时候更新。也可以只做纸面模拟。'
+ },
+ {
+  id:'risk-isolation',topic:'risk',relatedTopic:'delivery',title:'风险隔离 · 哪一步需要核验？',
+  directLabel:'用自己的话练风险隔离',
+  summary:'风险隔离 · 练核验与自我保护（可选）',intro:'同事说领导已同意代签。看看有哪些依据，先找出现在可以安全推进的一步。',button:'练两种授权条件',
+  memory:'先核验会产生后果的一步，再推进权限内的部分。',pair:['Q103','Q104'],
+  contrast:'两题的请托相同。有效授权覆盖本次交接时，按流程以自己的身份代签。只有口头转述时，通过原审批渠道核验，先完成材料准备或说明进度。',
+  action:'下次遇到涉及签署、资料或资金的请托，可以先说清自己能做的一步，再确认哪一步需要核验。也可以只做纸面练习。'
  }
 ];
 function renderLessonPair(topic){
- const p=EXTRA_PRACTICE_PAIRS.find(p=>p.topic===topic||p.relatedTopic===topic);if(!p)return '';
  const pending=quickState&&quickState.step<quickState.ids.length;
- const direct=p.relatedTopic===topic?`<button class="ghost" data-principle-lesson="${safe(p.topic)}">用自己的话练职场交接</button>`:'';
- return `<details id="lessonPair"><summary>${safe(p.summary)}</summary><p class="learning-memory">${safe(p.memory)}</p><p>${safe(p.intro)}</p><div class="actions"><button class="secondary" data-principle-pair="${safe(p.id)}">${pending?'先继续上次刷题':safe(p.button)}</button>${direct}</div><p class="small muted">${pending?'已有未完成快练，可以先接着做。':'每题先答后解释，两题完成后看条件对照。'}</p></details>`;
+ const pairs=EXTRA_PRACTICE_PAIRS.filter(p=>p.topic===topic||p.relatedTopic===topic);
+ return pairs.map((p,index)=>{
+  const id=index===0?'lessonPair':'relatedLessonPair';
+  const direct=p.relatedTopic===topic?`<button class="ghost" data-principle-lesson="${safe(p.topic)}">${safe(p.directLabel)}</button>`:'';
+  return `<details id="${id}"><summary>${safe(p.summary)}</summary><p class="learning-memory">${safe(p.memory)}</p><p>${safe(p.intro)}</p><div class="actions"><button class="secondary" data-principle-pair="${safe(p.id)}">${pending?'先继续上次刷题':safe(p.button)}</button>${direct}</div><p class="small muted">${pending?'已有未完成快练，可以先接着做。':'每题先答后解释，两题完成后看条件对照。'}</p></details>`;
+ }).join('');
 }
