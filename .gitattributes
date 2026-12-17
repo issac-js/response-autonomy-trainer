@@ -4,3 +4,4 @@ SHA256SUMS-downloads.txt -text
 WORKBUDDY_RELEASE_*.md -text
 *.zip binary
 DELIVERY_*.md -text
+.gitattributes text eol=lf
