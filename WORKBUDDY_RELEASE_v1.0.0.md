@@ -20,7 +20,7 @@ python3 - <<'PY'
 import hashlib, pathlib, zipfile
 from pathlib import Path
 z = Path("downloads/response-autonomy-trainer-v1.0.0-static.zip")
-expected = "c6e59e59cdb08e2c549f259cdca1db9db37268afce624d130a51bb638c343514"
+expected = "6f8934031e6bde261303f872d203721268fe372f1989b9dd6074fecb8af1b0c9"
 if hashlib.sha256(z.read_bytes()).hexdigest() != expected:
     raise SystemExit("Unexpected published ZIP")
 with zipfile.ZipFile(z) as package, zipfile.ZipFile("rebuilt.zip") as rebuilt:

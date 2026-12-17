@@ -1,4 +1,4 @@
-c6e59e59cdb08e2c549f259cdca1db9db37268afce624d130a51bb638c343514  response-autonomy-trainer-v1.0.0-static.zip
-81fe3b8a60c51e37e469604a8f73f6bd4ecec4aa8019e8895d7fa1bbd660f746  response-autonomy-trainer-v1.0.0.patch
-f1d07416bbf302e9f5347b842ab441eac27608169a7a1004155e98ee1cecae9d  WORKBUDDY_RELEASE_v1.0.0.md
-6a4450b429088dd0a44414c1563a882a298cef548feff3a82da442cb751b2001  DELIVERY_v1.0.0.md
+6f8934031e6bde261303f872d203721268fe372f1989b9dd6074fecb8af1b0c9  response-autonomy-trainer-v1.0.0-static.zip
+f38c2776286a9e5b145edf86d91ac1d2802e5c84b0a3cbecbbe2aa750963e842  response-autonomy-trainer-v1.0.0.patch
+0496994985ebefaa6fc78e2e0999eb775319e5317cfd3f29add9c064481b8635  WORKBUDDY_RELEASE_v1.0.0.md
+ac428fdfe58c58b9664ace6b25fe62c1fd2fbc33e1c2cef3a1e8bb9284c61601  DELIVERY_v1.0.0.md
