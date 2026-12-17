@@ -13,7 +13,7 @@ function clearPracticeStatus(){const status=document.getElementById('practiceSta
 let lastPracticePage='';
 function setPage(p){clearPracticeStatus();requestEpoch++;if(typeof practiceRemember==='function')practiceRemember();clearTimer();stopVoice();if(page==='coach'&&data.coach?.draft&&!storageFault){if(!save())return;unsavedClear('coachSim')}const left=({play:'card',quick:'quick',dialogue:'dialogue',coach:'coach',communication:'lesson'})[page];if(left)lastPracticePage=left;current=null;quickPracticing=false;communicationPracticing=false;page=p;render()}
 function nav(){document.getElementById('homeSpotlight').hidden=page!=='home'||!!storageFault;const active=page==='play'?(source==='single'?'bank':'home'):page;document.querySelectorAll('[data-nav]').forEach(b=>{const current=b.dataset.nav===active;b.classList.toggle('active',current);if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
-function render(){today=TODAY();nav();if(storageFault&&page!=='settings'){root.innerHTML=`<section class="panel"><h2>已有记录需要恢复</h2><p class="notice" role="alert">${safe(storageFault)}</p><button class="primary" onclick="appSettings()">前往备份与恢复</button></section>`;return}if(page==='home')renderHome();if(page==='communication')renderCommunication();if(page==='quick')renderQuickPractice();if(page==='bank')renderBank();if(page==='coach')renderCoach();if(page==='stats'){renderStats();renderDialogueStats();renderCoachHistory()};if(page==='dialogue')renderDialogue();if(page==='settings')renderSettings();if(page==='play')renderPlay()}
+function render(){today=TODAY();nav();if(storageFault&&page!=='settings'&&page!=='care'){root.innerHTML=`<section class="panel"><h2>已有记录需要恢复</h2><p class="notice" role="alert">${safe(storageFault)}</p><button class="primary" onclick="appSettings()">前往备份与恢复</button></section>`;return}if(page==='home')renderHome();if(page==='communication')renderCommunication();if(page==='quick')renderQuickPractice();if(page==='care')renderCare();if(page==='bank')renderBank();if(page==='coach')renderCoach();if(page==='stats'){renderStats();renderDialogueStats();renderCoachHistory()};if(page==='dialogue')renderDialogue();if(page==='settings')renderSettings();if(page==='play')renderPlay()}
 function homeContinuations(){
  const drafts=[];
  if(quickState&&quickState.step<quickState.ids.length){
@@ -55,7 +55,7 @@ function renderHomeSpotlight(){
  box.innerHTML=`<div class="home-label">${preferred?'接着练':finishedToday?'今日两题已完成':'今日两题'}</div>
   <h2 id="homeNextTitle" tabindex="-1">${safe(preferred?preferred.title:principle.title)}</h2>
   <p class="home-description">${safe(preferred?preferred.stage:finishedToday?'可以回看这次的条件对照和下一步。':'两道题，对照不同条件下的做法。可以随时暂停。')}</p>
-  <div class="home-actions"><span ${preferred?.kind==='card'?'id="practiceResume"':''}><button class="primary" id="homePrimary">${preferred?'继续上次练习':finishedToday?'回看今天两题':'先练两题'}</button></span><a href="#mainNavigation">浏览其他练习</a></div>
+  <div class="home-actions"><span ${preferred?.kind==='card'?'id="practiceResume"':''}><button class="primary" id="homePrimary">${preferred?'继续上次练习':finishedToday?'回看今天两题':'先练两题'}</button></span><button class="ghost" data-care="start">先照顾自己</button><a href="#mainNavigation">浏览其他练习</a></div>
   ${remaining.length?`<details><summary>其他未完成练习（${remaining.length}）</summary><div class="home-drafts">${remaining.map((draft,index)=>`<div ${draft.kind==='card'?'id="practiceResume"':''}><button class="ghost" data-home-resume="${index}">${safe(draft.title)} <span class="muted">· ${safe(draft.stage)}</span></button></div>`).join('')}</div></details>`:''}`;
  document.getElementById('homePrimary').onclick=()=>{
   if(preferred){preferred.run();return}
@@ -83,7 +83,7 @@ function finishPractice(){
 function renderHome(){
  renderHomeSpotlight();
  const summary=stats();
- root.innerHTML=`<section class="panel home-library"><h2>卡片与复习</h2>
+ root.innerHTML=`${careWelcome()}<section class="panel home-library"><h2>卡片与复习</h2>
   <p class="muted">${summary.due} 张到期卡片 · 今日可学 ${summary.newRemain} 张新卡</p>
   <div class="actions"><button class="secondary" id="daily">开始今日卡片</button><button class="ghost" id="random">混合自由练习</button></div>
   <details id="homeOther"><summary>查看专题与练习方式</summary><div class="actions">

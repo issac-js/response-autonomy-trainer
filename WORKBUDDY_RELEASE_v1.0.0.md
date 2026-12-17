@@ -1,0 +1,52 @@
+# WorkBuddy 发布提示词 · 自在成长 v1.0.0
+
+请处理 GitHub 仓库 `issac-js/response-autonomy-trainer` 的 v1.0.0 候选版本。沿用原 WorkBuddy 应用、原分享地址 `https://response-autonomy-trainer.app.workbuddy.host/?sharecode=O6CO6UZJWZ`、原后端和原账号配置。只更新白名单静态资源。不要覆盖本地工作树、修改数据库结构、接触个人学习资料或替用户开启同步。不从 main 取包。以下为可直接执行的交付流程。
+
+## 取得物料
+
+在空的临时目录运行以下命令。使用已有的 GitHub 授权。Windows 建议在 Git Bash 中执行，Python 命令按实际环境使用 python3 或 python。
+
+```bash
+set -eu
+repo=https://github.com/issac-js/response-autonomy-trainer.git
+git clone --depth 1 --branch release/v1.0.0 "$repo" src
+git clone --depth 1 --branch downloads/v1.0.0 "$repo" downloads
+git -C src rev-parse HEAD
+git -C downloads rev-parse HEAD
+(cd downloads && sha256sum -c SHA256SUMS-downloads.txt)
+(cd src && sha256sum -c SHA256SUMS.txt && python3 rebuild.py && git diff --exit-code -- index.html)
+python3 src/tools/release_bundle.py --output rebuilt.zip
+python3 - <<'PY'
+import hashlib, pathlib, zipfile
+from pathlib import Path
+z = Path("downloads/response-autonomy-trainer-v1.0.0-static.zip")
+expected = "c6e59e59cdb08e2c549f259cdca1db9db37268afce624d130a51bb638c343514"
+if hashlib.sha256(z.read_bytes()).hexdigest() != expected:
+    raise SystemExit("Unexpected published ZIP")
+with zipfile.ZipFile(z) as package, zipfile.ZipFile("rebuilt.zip") as rebuilt:
+    if sorted(package.namelist()) != sorted(rebuilt.namelist()) or len(package.namelist()) != 10:
+        raise SystemExit("Unexpected files")
+    for name in package.namelist():
+        if package.read(name) != rebuilt.read(name):
+            raise SystemExit("Rebuild mismatch " + name)
+        if name != "SHA256SUMS.txt" and package.read(name) != (Path("src") / name).read_bytes():
+            raise SystemExit("Source mismatch " + name)
+    package.extractall("candidate")
+PY
+(cd candidate && sha256sum -c SHA256SUMS.txt)
+```
+
+## 验收与发布
+
+1. 在 `src` 阅读 AGENTS.md 和 DELIVERY_v1.0.0.md。核实源码 SHA 与交付消息一致。可用 `gh run list --repo issac-js/response-autonomy-trainer --commit <源码完整SHA>` 找到 offline-checks 并查看 jobs。检查 core、Chromium、WebKit 的实际结果，iOS Simulator 单列。补丁只供从 v0.22.0 复原，不能再叠加到成品源码。
+2. 在候选环境以合成数据完成下列检查。核实心理科普内容与安全提示的专业复核状态，未复核时保留为候选预览并输出待审清单。核对平台模型处理及留存告知。必要检查失败或无法核实，保留原线上版本，报告具体缺口。不要自行宣称临床有效。
+3. 通过后先备份线上当前实际版本的完整静态包、匹配的 sw.js 和哈希。只发布 candidate 中清单列出的九个文件，保持相对路径。不要部署源码、补丁、文档、测试、校验清单或整个仓库。不要新建另一个应用。
+4. 访问原分享地址。核对 APP_VERSION 1.0.0、response-autonomy-shell-v1.0.0 和九个线上文件的字节。保存练习后关闭该应用所有标签和主屏窗口再打开，以便等待中的离线壳接管。复测下面的流程，记录设备、结果和未验项。
+5. 发布后出现阻断性问题，恢复整套备份与匹配的服务工作线程，按同样的方法重新打开并确认离线版本。不清站点数据，不用旧版覆盖个人记录。报告发布状态、原地址、两个提交、哈希、CI 作业链接、验收结果与回滚点。
+
+## 场景清单
+
+- 从首页进入「先照顾自己」，验证七个入口、三种精力、有限复盘、双向请求和拒绝、书架搜索、十个职场情境与条件对照。随时能休息或退出。确认旧版训练与草稿续练、职场交接及风险隔离仍可用。
+- 对「想说说心里话」使用合成文字。本机回应无模型请求。切换模式或改字要重新同意。真实模型联调只用无敏感内容的测试账号和明确的单次同意。用本地模拟验证安全提示、模型异常、迟到响应与未授权发送。紧急帮助可离线直达。
+- 生活观察只在本浏览器，修改、刷新、跨日查看、按日删除、全部清空。检查训练导出、模型请求和同步载荷均不包含观察与成长页的临时文字。用隔离账号检验登录、同步、刷新和退出。
+- 真实 iPhone Safari 和主屏模式分别验收键盘首击、字号、横屏、更新、离线与记录保留。模拟器不能代替真机。没有硬件时明确列为未验。

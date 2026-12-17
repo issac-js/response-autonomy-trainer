@@ -138,7 +138,7 @@ function cloudSavedSnapshot(raw){
  return snapshot;
 }
 function cloudUnchanged(snapshot,raw){return cloudSnapshot()===snapshot&&cloudReadCurrentRaw()===raw}
-function cloudPracticeActive(){return unsavedDirty()||page==='play'||page==='quick'||(!!dialogueState&&!dialogueState.finished)||!!data.coach.draft}
+function cloudPracticeActive(){return page==='care'||unsavedDirty()||page==='play'||page==='quick'||(!!dialogueState&&!dialogueState.finished)||!!data.coach.draft}
 async function cloudBase(payload,owner){
  const hash=await cloudHash(payload);
  if(cloudSession?.user?.id!==owner)throw Error('账号已变化，请重新同步。');

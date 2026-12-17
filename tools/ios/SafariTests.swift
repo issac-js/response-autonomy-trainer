@@ -29,8 +29,13 @@ final class SafariTests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.webViews.firstMatch.waitForExistence(timeout: 60))
         let web = safari.webViews.firstMatch
-        let start = web.buttons["开始今日训练"].firstMatch
+        let start = web.buttons["开始今日卡片"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 30))
+        for _ in 0..<5 {
+            if start.isHittable { break }
+            web.swipeUp()
+        }
+        XCTAssertTrue(start.isHittable)
         start.tap()
         let reply = web.textViews.firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 10))

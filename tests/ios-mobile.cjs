@@ -34,7 +34,7 @@ async function main(){
   const meta=await p.getAttribute('meta[name=viewport]','content');
   assert.match(meta,/viewport-fit=cover/);
   assert.equal(await p.getAttribute('meta[name=apple-mobile-web-app-capable]','content'),'yes');
-  assert.equal(await p.getAttribute('meta[name=apple-mobile-web-app-title]','content'),'回应自主权');
+  assert.equal(await p.getAttribute('meta[name=apple-mobile-web-app-title]','content'),'自在成长');
   assert.ok(await p.locator('link[rel=apple-touch-icon][sizes="180x180"]').count());
   assert.equal(await p.getAttribute('meta[name=theme-color]','content'),'#2A1A4F');
  });

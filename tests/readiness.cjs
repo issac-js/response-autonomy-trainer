@@ -300,7 +300,7 @@ async function main(){
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/0\.22\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/1\.0\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
   const {c,p}=await fresh();await p.click('[data-nav=quick]');
@@ -488,6 +488,90 @@ async function main(){
   await p.click('#communicationDone');assert.equal(await p.evaluate('page'),'home');
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
+ await test('care library, paired workplace exercises and boundaries preserve training bytes',async()=>{
+  const {c,p}=await fresh({viewport:{width:320,height:568},colorScheme:'dark'});
+  const before=await p.evaluate('localStorage.getItem(STORE)');
+  await p.click('[data-care=library]');await p.fill('#careSearch','被领导临时叫去');
+  await p.click('#careResults [data-care=lesson-8-0]');
+  await p.fill('#careFirst','合成第一轮');await p.click('summary:has-text("换个条件")');
+  await p.fill('#careSecond','合成第二轮');await p.click('summary:has-text("对照两种做法")');
+  assert.ok(await p.getByText(/只带排班信息/).isVisible());
+  assert.equal(await p.evaluate(()=>{
+   if(CARE_LIBRARY.length!==12||careWork.length!==10)return false;
+   return CARE_LIBRARY.every((chapter,i)=>chapter.lessons.length===10&&chapter.lessons.every(([title,idea,action],j)=>{
+    renderCare('lesson-'+i+'-'+j);
+    return !!(idea&&action&&document.querySelector('#careTitle').textContent===title&&document.documentElement.scrollWidth<=innerWidth);
+   }));
+  }),true);
+  await p.evaluate(()=>careGo('boundary'));await p.fill('#careAsk','合成请求');
+  await p.click('summary:has-text("换到接请求")');await p.fill('#careLimit','合成拒绝');
+  await p.click('summary:has-text("看看两边")');assert.ok(await p.getByText(/如果对方拒绝了/).isVisible());
+  await p.click('[data-care=train-risk]');assert.equal(await p.inputValue('#communicationLesson'),'risk');
+  assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);
+  assert.doesNotMatch(await p.evaluate('JSON.stringify([sessionStorage,localStorage])'),/合成请求|合成第一轮|合成拒绝/);
+  await c.close();
+ });
+ await test('care journal is optional, local only, editable and safe for stale or damaged storage',async()=>{
+  const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');
+  await p.click('[data-care=journal]');await p.selectOption('#careDim2','4');await p.click('#careSave');
+  assert.equal(await p.locator('meter').getAttribute('value'),'4');
+  assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);
+  await p.reload();await p.click('[data-care=journal]');assert.equal(await p.inputValue('#careDim2'),'4');
+  await p.selectOption('#careDim2','3');await p.click('#careSave');assert.equal(await p.locator('meter').count(),1);
+  await p.click('#careHistory summary');await p.click('[data-erase]');assert.equal(await p.evaluate('localStorage.getItem(CARE_KEY)'),null);
+  await p.selectOption('#careDim2','2');await p.evaluate(()=>localStorage.setItem(CARE_KEY,'bad'));await p.click('#careSave');
+  assert.match(await p.innerText('#careNotice'),/另一页/);
+  await p.evaluate(()=>careGo('journal'));assert.ok(await p.isDisabled('#careSave'));
+  await p.click('#careErase');assert.equal(await p.evaluate('localStorage.getItem(CARE_KEY)'),null);
+  await c.close();
+ });
+ await test('care per-message consent, private text isolation, crisis bypass and constrained model',async()=>{
+  const {c,p}=await fresh();
+  await p.evaluate(()=>{
+   window.calls=[];localStorage.setItem(CARE_KEY,JSON.stringify({[TODAY()]:[1,2,3,4,5,0,0,0]}));
+   loadCloudSdk=async()=>({llm:{models:{list:async()=>[{id:'fixture'}]}}});
+   collect=async(c,m,messages)=>{window.calls.push(messages);return window.output};
+   window.output='tired';
+  });
+  await p.click('[data-care=talk]');await p.fill('#careText','合成文字 <img onerror=bad()>');
+  await p.click('#careLocal');assert.equal(await p.evaluate('calls.length'),0);
+  await p.click('#careAI summary');assert.ok(await p.isDisabled('#careSend'));
+  await p.check('#careConsent');await p.selectOption('#careMode','1');assert.ok(await p.isDisabled('#careSend'));
+  await p.check('#careConsent');await p.click('#careSend');
+  await p.waitForFunction('document.querySelector("#careReply").innerText.includes("AI 选卡")');
+  assert.ok(await p.isDisabled('#careSend'));
+  assert.deepEqual(await p.evaluate('JSON.parse(calls[0][1].content)'),{mode:'给我安慰',text:'合成文字 <img onerror=bad()>'});
+  await p.evaluate(()=>window.output='<img onerror=bad()>');await p.check('#careConsent');await p.click('#careSend');
+  await p.waitForFunction('document.querySelector("#careReply").innerText.includes("不会自动重发")');
+  assert.equal(await p.locator('#careReply img').count(),0);
+  await p.fill('#careText','我不想活了');assert.ok(await p.isDisabled('#careConsent'));assert.ok(await p.isDisabled('#careSend'));
+  await p.click('#careLocal');
+  assert.match(await p.innerText('#root'),/当地急救/);assert.equal(await p.evaluate('calls.length'),2);
+  await p.evaluate(()=>careGo('talk'));assert.equal(await p.inputValue('#careText'),'');
+  await p.fill('#careText','可以停药吗');await p.click('#careLocal');assert.match(await p.innerText('#root'),/不要自行调药/);
+  assert.doesNotMatch(await p.evaluate('JSON.stringify([sessionStorage,localStorage])'),/合成文字|不想活|停药/);
+  await c.close();
+ });
+ await test('care delayed model cannot send after leaving while waiting for the SDK, help remains available offline',async()=>{
+  const {c,p}=await fresh();await p.click('[data-care=talk]');
+  await p.evaluate(()=>{window.sent=false;loadCloudSdk=()=>new Promise(resolve=>window.resumeSDK=()=>resolve({llm:{models:{list:async()=>[{id:'fixture'}]}}}));collect=async()=>{window.sent=true;return 'neutral'}});
+  await p.fill('#careText','想安静一会儿');await p.click('#careAI summary');await p.check('#careConsent');await p.click('#careSend');
+  await p.click('.hero [data-care=rest]');await p.evaluate(()=>window.resumeSDK());assert.equal(await p.evaluate('window.sent'),false);
+  await c.setOffline(true);await p.evaluate(()=>{storageFault='损坏';setPage('home')});await p.click('.hero [data-care=urgent]');
+  assert.match(await p.innerText('#root'),/急诊/);await c.close();
+ });
+ await test('care gives each need an exit and guides one finite review without keeping a private draft',async()=>{
+  const {c,p}=await fresh();await p.click('[data-nav=care]');
+  assert.equal(await p.locator('.care-welcome > .care-links button').count(),7);
+  await p.click('[data-care=low]');await p.click('[data-care=low-act]');await p.click('[data-care=energy]');
+  await p.click('[data-care=energy-0]');await p.click('[data-care=done]');await p.click('#root [data-care=start]');
+  await p.click('[data-care=loop]');await p.click('[data-care=loop-act]');await p.click('[data-care=review]');
+  await p.fill('#review3','合成责任范围');await p.click('[data-care=handoff]');
+  assert.match(await p.innerText('#root'),/接手人/);
+  await p.click('[data-care=train-delivery]');assert.equal(await p.inputValue('#communicationLesson'),'delivery');
+  assert.doesNotMatch(await p.evaluate('JSON.stringify([sessionStorage,localStorage])'),/合成责任范围/);
+  await c.close();
+ });
  await test('a persisted first-step answer resumes with a usable confirmation button',async()=>{
   const {c,p}=await fresh();await p.click('#daily');await p.fill('#reply','这段原话可以继续使用');await p.reload();
   await p.click('#practiceResume button');assert.equal(await p.inputValue('#reply'),'这段原话可以继续使用');
@@ -496,6 +580,7 @@ async function main(){
  await test('another tab saving blocks stale automatic and manual uploads, preserving the newer bytes',async()=>{
   const {c,p}=await fresh();await mockedSync(p);const other=await c.newPage();await other.goto(base);
   await other.evaluate(()=>{data.writes={current:'另一页的新记录'};save()});
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem(STORE)||'{}').writes?.current==='另一页的新记录');
   await p.evaluate(async()=>{window.pulls=0;window.uploads=0;cloudPull=async()=>{window.pulls++;return null};cloudClient={database:{from:()=>({insert:async()=>{window.uploads++;return {}}})}};await cloudSync(true);await cloudPushNow()});
   assert.equal(await p.evaluate('window.pulls+window.uploads'),0);assert.match(await p.evaluate('cloudFlash'),/另一个页面/);
   assert.equal(await p.evaluate('JSON.parse(localStorage.getItem(STORE)).writes.current'),'另一页的新记录');await c.close();
@@ -580,7 +665,7 @@ async function main(){
   const {c,p}=await fresh({serviceWorkers:'allow'});
   try{
    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
-   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'0.22.0');
+   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'1.0.0');
    navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
   }finally{navigationStatus=200;await c.close()}
  });
@@ -595,7 +680,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'0.22.0');
+  assert.equal(await p.evaluate('APP_VERSION'),'1.0.0');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();
