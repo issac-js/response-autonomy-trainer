@@ -23,6 +23,18 @@ async function main(){
  async function toRate(p,ids=['RA-001']){await p.evaluate(ids=>start('single',ids),ids);await p.fill('#reply','合成原话：我先核对事实');await p.click('#commitSingle');await p.click('[data-choice=skip]')}
  async function mockedSync(p){await p.evaluate(()=>{cloudSession={user:{id:'fixture-user'}};cloudEnsureSession=async()=>cloudSession;cloudMeta={base:0,baseHash:'',owner:'',enabled:false,auto:false};cloudMetaWrite=()=>{};cloudClient={};})}
  await test('mobile recall uses compact shell and a visible primary action',async()=>{const {c,p}=await fresh();await p.click('#daily');assert.equal(await p.locator('.hero').isVisible(),false);const rect=await p.locator('#commitSingle').boundingBox();assert.ok(rect.y+rect.height<=p.viewportSize().height);assert.equal(await p.locator('[data-choice]').count(),0);await c.close()});
+ await test('typing keeps the commit directly after the answer and above optional voice controls',async()=>{
+  const {c,p}=await fresh({viewport:{width:402,height:874}});
+  await p.click('#daily');await p.fill('#reply','I will confirm the facts.');
+  const layout=await p.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   return {gap:rect('commitSingle').top-rect('reply').bottom,below:rect('voice-slot').top>=rect('commitSingle').bottom};
+  });
+  assert.ok(layout.gap>=0&&layout.gap<=32);assert.equal(layout.below,true);
+  await p.tap('#commitSingle');assert.equal(await p.evaluate('phase'),'pick');
+  await p.tap('[data-choice=skip]');await p.tap('[data-rate=good]');assert.equal(await p.evaluate('data.history.length'),1);
+  await c.close();
+ });
  await test('grading stays visible in a 2x2 grid and reserves content space',async()=>{const {c,p}=await fresh();await toRate(p);assert.equal(await p.locator('.optional-review').getAttribute('open'),null);const metrics=await p.evaluate(()=>{const bar=document.querySelector('.grade-actions');return {position:getComputedStyle(bar).position,top:bar.getBoundingClientRect().top,bottom:bar.getBoundingClientRect().bottom,clearance:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--action-clearance')),height:bar.getBoundingClientRect().height}});assert.equal(metrics.position,'fixed');assert.ok(metrics.bottom<=844&&metrics.top>0);assert.ok(metrics.clearance>metrics.height);await p.screenshot({path:path.join(outDir,'iphone-feedback.png'),fullPage:false});await c.close()});
  await test('keyboard layout yields to text input and first save tap completes once',async()=>{const {c,p}=await fresh();await toRate(p);await p.locator('.optional-review > summary').click();await p.fill('#reflection','合成复盘');assert.equal(await p.evaluate("document.body.classList.contains('keyboard-open')"),true);assert.equal(await p.locator('.grade-actions').evaluate(e=>getComputedStyle(e).position),'static');await p.click('[data-rate=good]');assert.equal(await p.evaluate('data.history.length'),1);await c.close()});
  await test('320px, landscape and enlarged text keep controls inside viewport',async()=>{const {c,p}=await fresh();for(const size of [{width:320,height:568},{width:844,height:390},{width:430,height:932}]){await p.setViewportSize(size);await toRate(p);await p.addStyleTag({content:'body{font-size:20px}button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await p.locator('[data-rate=easy]').isVisible())}await c.close()});

@@ -58,30 +58,25 @@ function mobileRefresh(){
  practiceRemember();
 }
 function keyboardTarget(el){return el&&((el.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit|reset|file|color|hidden)$/i.test(el.type))||/^(TEXTAREA|SELECT)$/.test(el.tagName))}
-// iOS Safari dispatches click ~300ms after the touch. When the focused field
-// blurs, keyboardFinish removes .keyboard-open on a 300ms timer and the action
-// bar jumps from in-flow back to position:fixed, so the delayed click lands
-// where the button no longer is. Bind the action to pointerup as well and
-// de-duplicate, so one tap still runs the action exactly once.
+// Finish a deliberate touch while the keyboard layout is still stable.
+// Cancel its compatibility click before changing the DOM. A button-local
+// debounce alone cannot catch a second click landing on the next screen.
 function firstTap(el,action){
  if(!el)return;
- let startX=0,startY=0,pointerId=null,lastRun=0;
- const run=()=>{const now=Date.now();if(el.disabled||now-lastRun<600)return;lastRun=now;action();keyboardFinish()};
- el.addEventListener('pointerdown',event=>{
-  if(el.disabled||!event.isPrimary||event.button!==0)return;
-  pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;
- });
- el.addEventListener('pointerup',event=>{
-  if(event.pointerId!==pointerId)return;pointerId=null;
-  // Do not gate on .keyboard-open: on iOS the class is set from
-  // matchMedia('(pointer: coarse)') on focus, which is not guaranteed in the
-  // Simulator. Committing on pointerup is safe regardless, because the 10px
-  // movement filter drops scrolls and the 600ms guard drops the later click.
-  if(Math.hypot(event.clientX-startX,event.clientY-startY)>10)return;
-  run();
- });
- el.addEventListener('pointercancel',event=>{if(event.pointerId===pointerId)pointerId=null});
- el.addEventListener('click',run);
+ let touch=null;
+ el.addEventListener('touchstart',event=>{
+  touch=!el.disabled&&event.touches.length===1?event.touches[0]:null;
+ },{passive:true});
+ el.addEventListener('touchcancel',()=>{touch=null});
+ el.addEventListener('touchend',event=>{
+  const start=touch,end=event.changedTouches[0];touch=null;
+  if(!event.cancelable||!start||!end||end.identifier!==start.identifier||event.touches.length)return;
+  if(Math.hypot(end.clientX-start.clientX,end.clientY-start.clientY)>10)return;
+  event.preventDefault();
+  if(!el.disabled){action();keyboardFinish()}
+ },{passive:false});
+ // Native click also covers keyboard, mouse, pen and assistive technology.
+ el.addEventListener('click',event=>{if(!el.disabled&&event.button===0){action();keyboardFinish()}});
 }
 let blurTimer;
 function keyboardFinish(){clearTimeout(blurTimer);if(!keyboardTarget(document.activeElement))document.body.classList.remove('keyboard-open');mobileRefresh()}

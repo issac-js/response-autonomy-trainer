@@ -121,3 +121,6 @@ header.hero{display:flex;align-items:center;justify-content:space-between;gap:12
 @media(prefers-color-scheme:dark){
  .care{--leaf:#baead5;--mist:#1e3b36;--sun:#3b3029;--ink:#ffe1be}
 }
+
+/* Keep the text confirmation clear of Safari’s keyboard accessory bar. */
+@media(max-width:610px){body.in-practice #reply{display:block;margin-bottom:0}}

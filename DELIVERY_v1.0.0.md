@@ -32,6 +32,8 @@
 
 ## 复核方法
 
+单轮原话确认按钮紧跟输入框，语音练习放在确认之后。触屏验收应核对轻触一次只前进一个阶段，键盘与辅助工具仍可使用原生点击。
+
 ```bash
 sha256sum -c SHA256SUMS.txt
 python3 rebuild.py
@@ -48,5 +50,5 @@ python3 tools/release_bundle.py --output ../response-autonomy-trainer-v1.0.0-sta
 浏览器测试需要 Playwright 和相应浏览器。测试使用隔离环境与模拟响应。CI 以该提交的实际作业为准。真实云端、手机、内容审核、生产验收均须独立记录。不要将账号凭证、个人原话、观察记录或含这些数据的截图放入交付物。
 
 - 源码分支 `release/v1.0.0`，下载分支 `downloads/v1.0.0`。下载清单按仓库原字节校验，保留 Windows 签出保护。
-- 静态 ZIP 的 SHA-256 为 `c6e59e59cdb08e2c549f259cdca1db9db37268afce624d130a51bb638c343514`。
+- 静态 ZIP 的 SHA-256 为 `6f8934031e6bde261303f872d203721268fe372f1989b9dd6074fecb8af1b0c9`。
 - 发布与备份步骤见 [WorkBuddy 发布提示词](WORKBUDDY_RELEASE_v1.0.0.md)。
