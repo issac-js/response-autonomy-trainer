@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check project design memory and teaching contracts
+        run: node .agents/skills/rat-learning-design/guard.cjs check
       - name: Verify packaged checksums
         run: sha256sum -c SHA256SUMS.txt
       - name: Core checks (scheduler, migration, validation, banks)

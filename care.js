@@ -59,6 +59,7 @@ function renderCare(route='start'){
  else if(view==='done')html=carePanel('今天就到这里','<p class="care-warm">即使心里还有一点不舒服，你也可以结束这次练习。接下来这段时间，留给你自己。</p>');
  else if(view==='check')html=carePanel('这段时间，什么真的帮到了你？',`<p>偶尔回看一次就好。想一件自己更理解的事、一个试过的行动、心里的感受，以及吃饭睡觉或与人相处有没有轻松一点。</p><p>练习会让你更焦虑、反复检查或推迟求助吗？如果会，可以减少使用、暂停，和可信的人或专业人员商量。</p>${careLinks([['rest','先暂停'],['support','想找支持'],['journal','看看生活变化']])}`);
  else if(view==='boundary')html=careBoundary();
+ else if(view==='intro')html=primer();
  else if(view==='journal')html=careJournal();
  else if(view==='talk')html=careTalk();
  else html=careStudy(view,Number(a),Number(b));

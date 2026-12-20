@@ -51,7 +51,8 @@ function reflectionFor(id,text,i,j){
   const missing=fields.findIndex(f=>!f.value.trim());
   return {focus:missing===-1?'检查一次有没有待办或真实风险。处理完可以停下，不必反复检查情绪。':hints[missing]+' 其他内容可留白，不用补齐。',example:'如有新风险，完成必要交接。若只剩反复猜测，可以先结束。',excerpt:lines.join('\n')};
  }else{
-  focus=LESSON_NOTES[i][j][1];example=CARE_LIBRARY[i].lessons[j][2];
+  const [,,,,first,,why,change]=TEACHING[i*10+j];
+  focus=why;example=first+"　"+change;
   extra=/必须|肯定|一定|只能|绝对|所有人|永远/.test(answer)?
    '你用到了很确定的措辞。哪些是明确的事实或规则，哪些还有其他可能？':
    /先|再|我会|我想|请|试试|计划/.test(answer)?'你写出了一个可能的起点。再想想，遇到什么条件需要停下来或改做法？':'对照示范，可以再补一个自己做得到的小动作。';

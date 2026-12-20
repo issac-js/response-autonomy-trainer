@@ -26,6 +26,38 @@ async function main(){
  async function beginCommunication(p){if(await p.locator('#communicationStart').isVisible())await p.click('#communicationStart')}
  async function toRate(p,ids=['RA-001']){await p.evaluate(ids=>start('single',ids),ids);await p.fill('#reply','合成原话：我先核对事实');await p.click('#commitSingle');await p.click('[data-choice=skip]')}
  async function mockedSync(p){await p.evaluate(()=>{cloudSession={user:{id:'fixture-user'}};cloudEnsureSession=async()=>cloudSession;cloudMeta={base:0,baseHash:'',owner:'',enabled:false,auto:false};cloudMetaWrite=()=>{};cloudClient={};})}
+ await test('reading depth keeps answers, teaches before asking, and presets require fresh consent',async()=>{
+  const {c,p}=await fresh({viewport:{width:320,height:568},colorScheme:'dark'});
+  await openTool(p,'[data-launch=library]');await p.click('[data-care=intro]');
+  assert.match(await p.innerText('body'),/心跳/);
+  await p.click('[data-care=lesson-0-0]');
+  assert.match(await p.innerText('#careTitle'),/再改改/);
+  await p.click('[data-jump=lessonEnd]');assert.equal(await p.innerText('#quizReply'),'');
+  await p.click('[data-jump=lessonPractice]');await p.tap('[data-judge=false]');
+  assert.match(await p.innerText('#quizReply'),/扣款/);
+  await p.click('#quizReply button');assert.equal(await p.innerText('#quizReply'),'');
+  await p.click('summary:has-text("用自己的话练一遍")');await p.fill('#lessonOwn','合成内容');
+  for(const depth of ['brief','deep','standard']){
+   await p.click('[data-depth='+depth+']');
+   assert.ok(await p.isVisible('.marks [data-mark=again]'));
+   assert.equal(await p.inputValue('#lessonOwn'),'合成内容');
+   for(const mode of ['brief','deep','standard'])assert.equal(await p.isVisible('[data-explanation='+mode+']'),mode===depth||(mode==='standard'&&depth==='deep'));
+  }
+  await p.click('[data-jump=lessonAsk]');
+  for(let k=0;k<9;k++){
+   await p.fill('#tutorText','我的问题');await p.check('#lessonAsk .authorize input');
+   await p.selectOption('select.starter',String(k));
+   assert.match(await p.inputValue('#tutorText'),/^我的问题\n.+/);
+   assert.ok(await p.isDisabled('#lessonAsk .ask-send'));
+   assert.ok(await p.isEnabled('#lessonAsk .authorize input'));
+   assert.doesNotMatch(await p.textContent('#lessonAsk .payload div'),/合成内容/);
+  }
+  await p.click('[data-care=library]');
+  await p.click('#shelfBrowse summary:has-text("见到领导")');
+  await p.click('#shelfBrowse [data-care=lesson-8-0]');await p.click('button:has-text("沿“见到领导")');
+  assert.ok(await p.isVisible('[data-lesson=lesson-3-3]'));
+  await c.close();
+ });
  await test('classroom teaches all 120 concepts before practice, with offline judgment, rationale and editable feedback',async()=>{
   const {c,p}=await fresh({viewport:{width:320,height:568},colorScheme:'dark'});
   await c.setOffline(true);
@@ -35,14 +67,15 @@ async function main(){
    careGo('library');
    for(let i=0;i<12;i++)for(let j=0;j<10;j++){
     renderCare('lesson-'+i+'-'+j);
-    const [why,example,question,answer,reason]=LESSON_NOTES[i][j];
+    const [why,example]=LESSON_NOTES[i][j];
+    const [headline,goal,story,question,preferred,other,reason,change]=TEACHING[i*10+j],answer=true;
     const get=s=>root.querySelector(s),lesson=get('.reader');
-    if(!lesson||!lesson.innerText.includes(why)||!lesson.innerText.includes(example)||!(get('.worked').compareDocumentPosition(get('.lesson-quiz'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('Missing teaching '+i+' '+j);
+    if(!lesson||![goal,story,question,preferred,other,...(i+j?[why,example]:["内感受","委屈"])].every(part=>lesson.innerText.includes(part))||!(get('.worked').compareDocumentPosition(get('.lesson-quiz'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('Missing teaching '+i+' '+j);
     questions.add(question);examples.add(example);
     for(const value of [!answer,answer,'skip']){
      get('[data-judge="'+value+'"]').click();
      const result=get('#quizReply').textContent;
-     if(!result.includes(reason)||(value===answer)!==result.includes('抓住'))throw Error('No explanation '+i+' '+j);
+     if(!result.includes(reason)||!result.includes(change)||!result.includes(preferred)||(value===answer)!==result.includes('抓住'))throw Error('No explanation '+i+' '+j);
     }
     for(const button of root.querySelectorAll('[data-reflect]')){
      const id=button.dataset.reflect,input=document.getElementById(id),feedback=get('#result-'+id);
@@ -532,7 +565,7 @@ async function main(){
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await openTool(p,'[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/2\.0\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await openTool(p,'[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/3\.0\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
   const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');
@@ -732,7 +765,7 @@ async function main(){
    if(CARE_LIBRARY.length!==12||careWork.length!==10)return false;
    return CARE_LIBRARY.every((chapter,i)=>chapter.lessons.length===10&&chapter.lessons.every(([title,idea,action],j)=>{
     renderCare('lesson-'+i+'-'+j);
-    return !!(idea&&action&&document.querySelector('#careTitle').textContent===title&&document.documentElement.scrollWidth<=innerWidth);
+    return !!(idea&&action&&document.querySelector('#careTitle').textContent===TEACHING[i*10+j][0]&&document.querySelector('.reader .care-kicker').textContent.includes(title)&&document.documentElement.scrollWidth<=innerWidth);
    }));
   }),true);
   await p.evaluate(()=>careGo('boundary'));await p.fill('#careAsk','合成请求');
@@ -897,7 +930,7 @@ async function main(){
   const {c,p}=await fresh({serviceWorkers:'allow'});
   try{
    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
-   navigationStatus=503;await p.reload();await p.click('#toolsToggle');assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'2.0.0');
+   navigationStatus=503;await p.reload();await p.click('#toolsToggle');assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'3.0.0');
    navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
   }finally{navigationStatus=200;await c.close()}
  });
@@ -912,7 +945,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'2.0.0');
+  assert.equal(await p.evaluate('APP_VERSION'),'3.0.0');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();

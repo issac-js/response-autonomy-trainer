@@ -1,0 +1,119 @@
+[
+  {
+    "id": "R1",
+    "area": "阅读",
+    "symptom": "读完仍不明白要学什么",
+    "cause": "标题只写术语，默认读者已知道背景",
+    "rule": "用日常问题开场并写出一句可观察的目标",
+    "accept": "请初学者合上屏幕，用自己的例子解释本课",
+    "test": "manual"
+  },
+  {
+    "id": "R2",
+    "area": "教学",
+    "symptom": "每节有介绍却没有教会因果",
+    "cause": "把定义和行动直接拼接",
+    "rule": "补齐情境、心理过程、后果和对照",
+    "accept": "每课逐个检查三种深度和完整示范",
+    "test": "tests/readiness.cjs#reading depth"
+  },
+  {
+    "id": "R3",
+    "area": "练习",
+    "symptom": "不学也能靠绝对词猜题",
+    "cause": "用机械的赞同题代替判断",
+    "rule": "给两种有理由的行动并解释换条件后的选择",
+    "accept": "依次选择两项和直接看解析，检查不同反馈",
+    "test": "tests/readiness.cjs#classroom teaches all"
+  },
+  {
+    "id": "R4",
+    "area": "交互",
+    "symptom": "开放题写完没有回应",
+    "cause": "只测试能输入",
+    "rule": "每个答题框有提交和改写入口",
+    "accept": "逐题输入并验证反馈，改写清空旧回应",
+    "test": "tests/readiness.cjs#classroom teaches all"
+  },
+  {
+    "id": "R5",
+    "area": "工作",
+    "symptom": "条件改变仍收到同样建议",
+    "cause": "用通用规则覆盖工作职责",
+    "rule": "区分个人情绪和必要确认",
+    "accept": "两轮写同一句，检查第二轮是否指出实际缺口",
+    "test": "tests/readiness.cjs#classroom short message"
+  },
+  {
+    "id": "R6",
+    "area": "导航",
+    "symptom": "入口拥挤、找不到下一步",
+    "cause": "把全部工具平铺",
+    "rule": "首页保留三种需要，入口按任务分组",
+    "accept": "检查小屏主页和未完草稿",
+    "test": "tests/readiness.cjs#home starts a two-question"
+  },
+  {
+    "id": "R7",
+    "area": "衔接",
+    "symptom": "情境和行动混在一个框",
+    "cause": "页面间只传一段文本",
+    "rule": "情境和动作分开，已有草稿优先",
+    "accept": "实际填写保存并从成长页回看",
+    "test": "tests/readiness.cjs#growth maps conditions"
+  },
+  {
+    "id": "R8",
+    "area": "模型",
+    "symptom": "模型选卡成功被当作自由问答",
+    "cause": "只检查网络成功",
+    "rule": "问答、选卡、点评分别验收",
+    "accept": "单次同意，核对载荷、追问及改字撤销",
+    "test": "tests/readiness.cjs#classroom tutor explicitly"
+  },
+  {
+    "id": "R9",
+    "area": "隐私",
+    "symptom": "换账号后手动覆盖缺少归属检查",
+    "cause": "只拦截自动同步",
+    "rule": "手动与自动同时验证归属",
+    "accept": "模拟两个主体并断言不写入",
+    "test": "tests/readiness.cjs#classroom account switch"
+  },
+  {
+    "id": "R10",
+    "area": "移动",
+    "symptom": "键盘首次点击可能未提交",
+    "cause": "只测桌面布局",
+    "rule": "输入后首击验证结果与次数",
+    "accept": "模拟小屏并追加真实设备测试",
+    "test": "tests/readiness.cjs#keyboard layout yields"
+  },
+  {
+    "id": "R11",
+    "area": "交付",
+    "symptom": "发布方取不到补丁或换行损坏清单",
+    "cause": "只核对开发目录",
+    "rule": "固定提交并从远端空目录重新拉取",
+    "accept": "自动换行开启，逐文件重建比对和旧版回退",
+    "test": "manual"
+  },
+  {
+    "id": "R12",
+    "area": "安全",
+    "symptom": "把求助当作普通沟通练习的风险",
+    "cause": "把自助泛化到高风险场景",
+    "rule": "急症和医疗问题提示专业求助，网络异常允许退出",
+    "accept": "模拟危险内容与迟到响应",
+    "test": "tests/readiness.cjs#classroom safety"
+  },
+  {
+    "id": "UX13",
+    "area": "组件交互",
+    "symptom": "切换讲解深度后阅读标记消失或点击无效",
+    "cause": "新讲解区复用了阅读标记的数据属性，事件绑错元素",
+    "rule": "每种组件使用独立属性并限定事件查询范围",
+    "accept": "切换三种深度后标记均可用，刷新可复习和取消",
+    "test": "tests/readiness.cjs#.marks [data-mark=again]"
+  }
+]

@@ -14,21 +14,19 @@
 python rebuild.py      # 仅需 Python 标准库，无 npm 依赖
 ```
 
-装配顺序（`rebuild.py` 内固定，不可调换）：
-
-```text
-coach-data.js → data.js → form-guard.js → voice.js → mechanisms.js
-→ single.js → settings.js → cloud.js → coach.js → app.js
-```
+装配顺序由 `rebuild.py` 定义。课程内容依次来自 `care-library.js`、`lesson-notes.js`、`teaching.js` 和 `primer.js`，由 `classroom.js` 渲染。
 
 产物会把 `assets/icon-32.png`、`icon-64.png`、`icon-180.png` 以 data URI 内联并写入 `theme-color`；`template.html` 中的 `<!--ICON_LINKS-->` 与 `<!--APPLE_ICON-->` 占位符必须各被替换恰好一次，否则构建抛错。
 
-## 提交前自检（与 CI 完全一致）
+## 提交前自检（离线核心）
 
 ```bash
 sha256sum -c SHA256SUMS.txt        # 见下：改过的文件必须同步更新清单
-node tests/core.cjs                # 期望 {"passed":42,...}
-node tests/regression.cjs          # 期望 {"passed":10}
+node .agents/skills/rat-learning-design/guard.cjs check
+node tests/core.cjs
+node tests/regression.cjs
+node tests/quick-core.cjs
+node tests/ai-feedback-core.cjs
 python rebuild.py && git diff --exit-code -- index.html
 ```
 
@@ -38,7 +36,7 @@ python rebuild.py && git diff --exit-code -- index.html
 sha256sum <改动文件>    # 用新值替换清单中该文件的行
 ```
 
-其余测试（`tests/browser.cjs`、`tests/ios-mobile.cjs`、`tests/advanced.cjs`、`tests/coach-browser.cjs` 等）需要 Playwright 与真实浏览器，**不在 CI 中运行**；它们跑不起来不构成跳过 `core`/`regression` 的理由。
+浏览器测试需要 Playwright。以 `.github/workflows/ci.yml` 为准，分别查看 Chromium、WebKit 和 iOS Simulator 的结果。
 
 ## 硬性边界
 
@@ -58,3 +56,7 @@ sha256sum <改动文件>    # 用新值替换清单中该文件的行
 ## 学习功能设计
 
 遵循 `TRAINING_DESIGN.md` 的自然习得原则：结构化知识与因果 → 独立实操与反馈 → 巩固、条件变式与现实迁移。公式应随事实、规则、影响和需要调整；不把沟通训练承诺为焦虑治疗。交付前复核设计目的，优先复用既有机制和修复根因，避免补丁叠加。
+
+## 项目设计 Skill
+
+本项目的产品、课程、交互、缺陷与发布任务开始时，先读 .agents/skills/rat-learning-design/SKILL.md，执行 node .agents/skills/rat-learning-design/guard.cjs recall 回顾经验。出现有证据的新失败类型时，按 Skill 自动更新脱敏经验和可复现的回归检查。提交前执行 node .agents/skills/rat-learning-design/guard.cjs check 并复核 SYSTEM.md 中的人工任务。勿将读者理解、真实模型质量和专业复核等同于自动检查。

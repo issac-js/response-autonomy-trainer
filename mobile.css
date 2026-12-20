@@ -204,3 +204,20 @@ body.at-home .hero{padding:18px 22px}
  .reader-nav,.reader .actions{gap:8px}
  .reader-nav button,.reader .actions button{padding:9px 12px}
 }
+
+/* A single column keeps the question, story and actions on the same left edge. */
+.panel.care:has(>.reader){max-width:50rem;margin-inline:auto}
+.panel.care:has(>.reader)>.care-kicker{display:none}
+.panel.care:has(>.reader)>h2{line-height:1.45;margin:0 0 10px;text-wrap:pretty}
+.reader{max-width:none}
+.reader .lesson-goal{margin:1em 0;padding:12px 16px;background:var(--mist);color:var(--leaf);border-radius:12px}
+.reader .depths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border:1px solid var(--border);border-radius:15px}
+.reader .depths button{border:none;min-height:44px;padding:6px;background:transparent}
+.reader .depths [aria-pressed=true],.reader .choices [aria-pressed=true]{color:var(--leaf);background:var(--mist);box-shadow:inset 0 0 0 1px var(--leaf)}
+.reader .worked h3:first-child,.care>.worked h3:first-child{margin-top:0}
+.reader .choices{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+.reader .choices button{text-align:left;white-space:normal;line-height:1.6;padding:12px 14px}
+.reader button,.tutor select{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.reader .lesson-quiz blockquote{margin-inline:0}
+.reader [data-explanation][hidden]{display:none}
+.care>.worked [data-care=intro]{border:1px solid currentColor}
