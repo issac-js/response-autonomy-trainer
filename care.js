@@ -22,7 +22,7 @@ const careUrgent=`<p>你现在安全吗？如果已经受伤、服药过量、�
  <p>尽可能去有人陪伴的安全地点，与可能造成伤害的物品保持距离。可以把这句话给身边的人看。</p>
  <blockquote>“我现在很难受，担心自己不安全。请先陪着我，帮我联系急救或陪我去医院。”</blockquote>
  <p>如果有伤害自己的念头，即使眼下没有行动打算，也请尽快告诉可信的人，今天就联系专业人员。这里没有实时监护，也不会自动替你呼救。</p>`;
-const careQuiet='可以只在心里想。这里输入的字不会写入学习记录，离开本页就会清空。请避开真实姓名、单位和隐私。';
+const careQuiet='输入仅在本页，离开即清空。选择 AI 时需单次同意，云端可能留存。请避开真实姓名、单位和隐私。';
 function careField(label,id){
  return `<label class="care-field">${safe(label)}<textarea id="${id}" maxlength="600" rows="2" spellcheck="false" autocomplete="off" autocorrect="off"></textarea></label>`;
 }
@@ -46,12 +46,12 @@ function renderCare(route='start'){
   html=carePanel('现在有多少力气？',careLinks(options.map(([name],i)=>['energy-'+i,name]))+(options[a]?`<p class="care-warm">${options[a][1]}</p><p>不用等心情变好，也不需要勉强。如果愿意，做完留意一下身体和心情。</p>${careLinks([['done','有点帮助'],['rest','没变化或更累了'],['support','需要帮忙']])}`:'<p>没有合适的选项，也可以休息。</p>'));
  }else if(view==='review'){
   html=carePanel('只复盘一轮',`<p>${careQuiet}</p>${['实际发生了什么？','还有哪一点不清楚？','哪些只是我的猜测？','哪些是我的责任，哪些需要别人处理？','如果有影响，下一步做什么？','交接到哪一步就可以停？'].map((s,i)=>careField(s,'review'+i)).join('')}
-   <p>还需要你处理具体影响吗？</p>${careLinks([['done','已处理，没有新风险'],['handoff','有新事实或风险'],['support','一个人理不清']])}`);
+   ${reflectionButton('review')}<p>还需要你处理具体影响吗？</p>${careLinks([['done','已处理，没有新风险'],['handoff','有新事实或风险'],['support','一个人理不清']])}`);
  }else if(view==='handoff'){
   html=carePanel('留下一个明确的交接点','<p>如有紧急风险，请先按正式流程报告和处理。普通事项可以说明已确认的部分、待核项、接手人和更新时间。确认交接后就可以停下。</p>'+careLinks([['lesson-8-2','练习说明失误'],['train-delivery','去练职场交接']]));
  }else if(view==='kind'){
   const pairs=[['我怎么这么没用','这次很难。我可以处理具体的问题，不用给整个人下结论。'],['大家一定很讨厌我','我很在意被接纳。别人怎么想还不清楚，我可以先对自己友善一点。'],['我应该早就好了','恢复会有起伏。今天走得慢一些，之前走过的路依然算数。'],['拒绝就是自私','我在意这段关系，也需要尊重自己的余力。']];
-  html=carePanel('如果是朋友，你会怎样对他说？',pairs.map(([x,y])=>`<details><summary>${x}</summary><p>${y}</p></details>`).join('')+careField('用自己的话，给今天的自己留一句','kindLine')+'<p>'+careQuiet+'</p>');
+  html=carePanel('如果是朋友，你会怎样对他说？',pairs.map(([x,y])=>`<details><summary>${x}</summary><p>${y}</p></details>`).join('')+careField('用自己的话，给今天的自己留一句','kindLine')+reflectionButton('kindLine')+'<p>'+careQuiet+'</p>');
  }else if(view==='support'){
   html=carePanel('有人可以和你一起面对',`<blockquote>“最近我有点辛苦。你现在方便听我说十分钟吗？我想先有人听听。”</blockquote><p>如果低落、焦虑持续、加重，或已经影响吃饭、睡眠、关系和工作，可以尽早预约精神心理科、身心科或合格的心理专业人员。已有治疗计划时，请和医生讨论变化，不要自行调药。</p>
   <details><summary>想了解 PHQ-9 和 GAD-7</summary><p>它们询问过去两周的抑郁或焦虑相关表现，供筛查和随访参考。得分无法独立确定诊断或安全状况。这里不收集量表答卷、不计分。可与专业人员一起使用合适的中文版。</p></details>${careLinks([['urgent','现在担心安全'],['chapter-11','了解就诊与治疗']])}`);
@@ -67,17 +67,23 @@ function renderCare(route='start'){
  if(view==='journal')bindCareJournal();
  if(view==='talk')bindCareTalk();
  if(view==='library')bindCareSearch();
+ if(view==='lesson')bindReading(Number(a),Number(b));
+ if(view==='library'||view==='lesson')bindTutor(root,Number(a),Number(b));
+ bindReflections(Number(a),Number(b));
 }
 function careGo(route){
- if(route==='home'){setPage('home');return}
+ if(route==='home'){finishPractice();return}
  if(route.startsWith('train-'))return openRelatedLesson(route.slice(6));
  if(page!=='care')setPage('care');
- if(page!=='care')return;
+ if(page!=='care'){
+  if(route==='urgent'){root.insertAdjacentHTML('afterbegin',carePanel('先确保当下安全',careUrgent));window.scrollTo(0,0)}
+  return;
+ }
  renderCare(route);
  const anchor=root.querySelector('h2');
  anchor.tabIndex=-1;
  anchor.focus({preventScroll:true});
- anchor.scrollIntoView({block:'start'});
+ window.scrollTo(0,0);
 }
 document.addEventListener('click',event=>{
  const link=event.target.closest('[data-care]');
@@ -100,37 +106,8 @@ const careWork=[
 ];
 function careStudy(view,i,j){
  const chapter=CARE_LIBRARY[i];
- if(!chapter){
-  return carePanel('心理学小书架',`<p>12 个领域 · 120 节微课。随意翻一页，或从眼前的困扰找起。</p>
-   <label class="care-field">想了解什么？<input type="search" id="careSearch" autocomplete="off" spellcheck="false" placeholder="例如 睡眠、求助、关系"></label>
-   <div id="careResults" aria-live="polite"></div><div class="care-shelf">${careLinks(CARE_LIBRARY.map((c,k)=>['chapter-'+k,String(k+1).padStart(2,'0')+'　'+c.title]))}</div>`);
- }
- const refs=`<details><summary>延伸阅读与内容说明</summary><p>2026 年 12 月编写 · 待专业复核。以下为本章参考方向，不代表逐句背书。外部网站需联网。</p>${chapter.sources.map(id=>CARE_SOURCES[id]).map(([title,url])=>`<p><a target="_blank" rel="noreferrer noopener" href="${safe(url)}">${safe(title)} ↗</a></p>`).join('')}</details>`;
- if(!chapter.lessons[j]){
-  return carePanel(chapter.title,`${renderChapterCase(i)}${i===9?careLinks([["boundary","双向边界 · 换位练习"]]):""}<div class="care-shelf">${careLinks(chapter.lessons.map(([title],k)=>['lesson-'+i+'-'+k,(k+1)+'　'+title]))}</div>${refs}${careLinks([['library','全部领域']])}`);
- }
- const [title,idea,tryIt]=chapter.lessons[j];
- const work=i===8?careWork[j]:null;
- const id=work?work[3]:careApplications[i][j];
- const lesson=COMMUNICATION_LESSONS.find(x=>x.id===id);
- const next=j+1<chapter.lessons.length?[[`lesson-${i}-${j+1}`,'再读一节']]:[];
- return carePanel(title,`<p class="care-kicker">${safe(chapter.title)} · ${j+1} / ${chapter.lessons.length}</p><p>${safe(idea)}</p>
- ${work?`<p>${careQuiet}</p>${careField(work[0],'careFirst')}<details><summary>换个条件再试一次</summary>${careField(work[1],'careSecond')}
- <details><summary>对照两种做法</summary><p>原情境 · ${safe(tryIt)}</p><p>条件变化后 · ${safe(work[2])}</p><p>你的话里，哪一点需要跟着事实改变？能守住职责，也能照顾自己的余力吗？</p></details></details>`:
- `<div class="care-warm"><strong>愿意的话，试一小步</strong><p>${safe(tryIt)}</p></div><details><summary>回想与应用</summary><p>合上这一页，你会怎么用自己的话讲给朋友听？下次遇到类似情境，留意一下哪一步真的有帮助。</p></details>`}
- ${refs}${careLinks([['chapter-'+i,'返回本章'],...next,['library','回到书架']])}
- ${lesson?`<details><summary>相关沟通练习 · ${safe(lesson.title)}</summary><p>进入训练区会清空这里的输入。训练区有自己的草稿和保存规则，请用虚构内容练习。</p>${careLinks([['train-'+id,'练一句回应']])}</details>`:careLinks([[id==='help'?'support':id,careActivityNames[id]]])}`);
-}
-function bindCareSearch(){
- const box=document.getElementById('careSearch'),results=document.getElementById('careResults');
- box.oninput=()=>{
-  const query=box.value.trim().toLowerCase(),matches=[];
-  if(query)CARE_LIBRARY.forEach((c,i)=>c.lessons.forEach((item,j)=>{
-   if([c.title,...item].join(' ').toLowerCase().includes(query))matches.push([`lesson-${i}-${j}`,item[0]]);
-  }));
-  results.innerHTML=query?(matches.length?careLinks(matches):'<p>没有找到，可以换个词，或从下面选一个领域。</p>'):'';
-  root.querySelector('.care-shelf').hidden=!!matches.length;
- };
+ const refs=chapter&&`<details><summary>延伸阅读与内容说明</summary><p>待专业复核。以下为本章参考方向，不代表逐句背书。外部网站需联网。</p>${chapter.sources.map(id=>CARE_SOURCES[id]).map(([title,url])=>`<p><a target="_blank" rel="noreferrer noopener" href="${safe(url)}">${safe(title)} ↗</a></p>`).join('')}</details>`;
+ return renderReading(i,j,refs);
 }
 
 const careDimensions=['心情舒展','精力充足','睡得安稳','对事物有兴趣','工作压力可承受','能面对想回避的事','能照顾日常生活','能善待自己'];
@@ -195,8 +172,8 @@ function bindCareJournal(){
 function careBoundary(){
  return carePanel('请求和拒绝，都有余地',`<p class="care-warm">想得到帮助、认可或休息很自然。感觉不舒服时，可以先检查边界。你不需要猜中对方的动机，才有权保护自己。</p>
  <h3>一件事，换两个位置</h3><p>一份明早要用的材料，今晚还差最后一遍核对。双方都没有值班安排。</p>
- <p>${careQuiet}</p>${careField('你希望同事今晚帮忙，怎样让对方有选择？','careAsk')}
- <details><summary>换到接请求的一方</summary>${careField('你今晚确实没有余力，怎样回应？','careLimit')}
+ <p>${careQuiet}</p>${careField('你希望同事今晚帮忙，怎样让对方有选择？' ,'careAsk')}${reflectionButton('careAsk')}
+ <details><summary>换到接请求的一方</summary>${careField('你今晚确实没有余力，怎样回应？' ,'careLimit')}${reflectionButton('careLimit')}
  <details><summary>看看两边的需要</summary><p>提出请求的人可以说“你今晚方便一起看十分钟吗？不方便我就先核关键项，明早再约时间。”</p>
  <p>接到请求的人可以说“我今晚没法接。明早九点我可以看关键项，时间合适吗？”也可以只说明不能接。</p>
  <p>如果对方拒绝了，先停下催促，重新安排资源。若已明确承担交接或出现紧急风险，按职责及时报告、协调，确认有人接手。</p>
@@ -250,7 +227,7 @@ function bindCareTalk(){
  }
  function checkText(){
   reset();
-  const signal=careSignal(field.value);
+  const signal=privateRisk(field.value);
   if(signal==='urgent'||signal==='support'){
    consent.disabled=true;
    reply.innerHTML='<p>这段文字可能涉及安全或医疗问题，已暂停云端发送。可以直接查看帮助。</p>'+careLinks([[signal,signal==='urgent'?'查看紧急帮助':'联系专业人员']]);
@@ -263,7 +240,7 @@ function bindCareTalk(){
   if(remote&&(!text||!consent.checked))return;
   reset();
   const request=ticket,active=()=>reply.isConnected&&request===ticket;
-  const signal=careSignal(text);
+  const signal=privateRisk(text)||careSignal(text);
   if(['urgent','support'].includes(signal))return careGo(signal);
   let choice=signal,label='本机回应';
   if(remote){

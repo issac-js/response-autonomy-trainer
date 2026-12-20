@@ -169,3 +169,38 @@ body.at-home .hero{padding:18px 22px}
  .path-practice{--path-color:#ddcdff;--path-tint:#43345e}
  .path-history{--path-color:#ffdbb7;--path-tint:#483629}
 }
+
+.reader,.tutor,.worked,.marks,.lesson-quiz,.reader-progress{min-width:0;overflow-wrap:anywhere}
+.reader{max-width:46rem;margin:auto}
+.reader-nav{margin:14px 0 22px}
+.reader h3,.tutor h3{font-size:1.09rem;line-height:1.55;margin:22px 0 7px}
+.reader p,.tutor p,.worked p{margin:8px 0 14px}
+.reader .lead{font-size:1.06rem;line-height:1.9}
+.reader #lessonPractice,.reader #lessonEnd,.reader #lessonAsk{scroll-margin-top:14px}
+.worked,.reader-progress,.lesson-quiz,.tutor{padding:16px 18px;border-radius:16px;margin:16px 0}
+.worked,.reader-progress{color:var(--leaf);background:var(--mist)}
+.worked h3,.tutor h3{margin-top:0}
+.worked p:last-child{margin-bottom:0}
+.tutor,.lesson-quiz{border:1px solid var(--border)}
+.tutor .quote-reply,.worked .quote-reply{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.tutor .payload div{max-height:14rem;overflow:auto;font-size:.9rem}
+.tutor .authorize,.tutor .context-choice{display:flex;align-items:center;gap:9px;padding:10px 0;min-height:48px}
+.tutor input[type=checkbox]{width:20px;flex-shrink:0}
+.ask-status,.marks small,.reader-progress small{font-size:.91rem}
+.reader .marks{margin-top:22px;padding:18px 0;border-block:1px solid var(--border)}
+.marks .actions{margin:10px 0}
+.marks [aria-pressed=true]{background:var(--leaf);color:var(--mist)}
+.care summary,.care button{min-height:44px}
+.turn-review>label{display:block}
+.turn-review select{max-width:100%}
+.reader p,.reader button,.tutor button{word-break:normal}
+.care :focus-visible{outline-offset:2px}
+.care button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.reader .lesson-quiz>p:first-child{margin-top:0}
+.care .reflection-result:empty{display:none}
+.care .reflection-result:focus{outline:none}
+@media(max-width:500px){
+ .worked,.reader-progress,.lesson-quiz,.tutor{padding:12px}
+ .reader-nav,.reader .actions{gap:8px}
+ .reader-nav button,.reader .actions button{padding:9px 12px}
+}

@@ -808,6 +808,10 @@ function renderCommunication(){
   const select=document.getElementById('communicationVariant');if(select)select.onchange=e=>{s.variant=e.target.value;s.answers[1]='';communicationSave();renderCommunication()};
  }else{
   document.getElementById('communicationDone').onclick=finishPractice;
+  mountTurnFeedback(document.getElementById('communicationTransfer'),[
+   {question:lesson.scene+' '+lesson.prompt,answer:s.answers[0]},
+   {question:lesson.scene+' '+variant[1],answer:s.answers[1]}
+  ]);
   document.getElementById('communicationAgain').onclick=()=>{s.variant=lesson.variants.find(v=>v[0]!==s.variant)[0];s.stage=1;communicationPracticing=true;s.answers[1]='';communicationSave();renderCommunication()};
   document.getElementById('communicationTransfer').onclick=()=>planFromLesson(lesson.id,'communicationStatus');
  }

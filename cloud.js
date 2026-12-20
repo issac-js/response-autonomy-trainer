@@ -148,7 +148,10 @@ async function cloudBase(payload,owner){
 function cloudConflict(){cloudFlash='已登录，无需重新登录。云端与本机内容不同，请先导出备份，再选择保留哪一份。';return {status:'conflict'}}
 async function cloudPush(force=false,knownRemote,owner=cloudSession?.user?.id){
  if(!owner||cloudSession?.user?.id!==owner)throw Error('请先登录。');
- if(cloudMeta.owner&&cloudMeta.owner!==owner&&!force)return cloudConflict();
+ if(cloudMeta.owner&&cloudMeta.owner!==owner){
+  cloudFlash='本机记录已与其他账号关联，已阻止上传。请切回原账号，其他使用者请用独立浏览器配置。';
+  return {status:'conflict'};
+ }
  const raw=cloudReadCurrentRaw(),snapshot=cloudSavedSnapshot(raw),local=JSON.parse(snapshot);
  const c=await loadCloudSdk(),remote=knownRemote===undefined?await cloudPull():knownRemote;
  if(!force&&remote&&!await cloudMatchesBase(remote.payload,await cloudHash(remote.payload)))return cloudConflict();
@@ -235,7 +238,7 @@ function renderCloudPanel(){
  const box=document.getElementById('cloudPanel');if(!box)return;
  const signed=!!cloudSession;
  box.innerHTML=`
-  <p class="small muted">开启后可在手机与电脑间同步同一份记录。数据存放在本应用专属的云端空间，只有登录后的你能读写；不登录时应用仍完全离线可用。</p>
+  <p class="small muted">同一浏览器的学习记录与本地草稿由设备使用者共享，退出登录不会清除。多人使用请分开浏览器配置。开启后可在手机与电脑间同步同一份记录。数据存放在本应用专属的云端空间，只有登录后的你能读写；不登录时应用仍完全离线可用。</p>
   ${cloudFlash?`<p class="notice small" role="status">${safe(cloudFlash)}</p>`:''}
   ${signed?`
    <p><b>已登录</b>${cloudLabel()?' · '+safe(cloudLabel()):''}</p>
@@ -318,6 +321,9 @@ async function cloudPullNow(){
   const raw=cloudReadCurrentRaw(),snapshot=cloudSnapshot();
   const owner=(await cloudEnsureSession())?.user?.id;
   if(!owner){cloudFlash='请先登录。';return}
+  if(cloudMeta.owner&&cloudMeta.owner!==owner){
+   cloudFlash='本机记录已与其他账号关联，已阻止覆盖。请切回原账号或使用独立浏览器配置。';return
+  }
   const remote=await cloudPull();
   if(!remote){cloudFlash='云端还没有记录，可先点“立即同步”上传本机。';return}
   await cloudAdopt(remote,snapshot,raw,owner);
@@ -340,8 +346,11 @@ async function cloudDelete(){
  if(!confirm('确认删除？此操作不可撤销。'))return;
  cloudBusy=true;
  try{
+  const owner=cloudSession?.user?.id;
+  if(!owner)throw Error('请先登录。');
   const c=await loadCloudSdk();
   const remote=await cloudPull();
+  if(cloudSession?.user?.id!==owner)throw Error('账号已变化，未删除记录。');
   if(!remote){cloudFlash='云端没有可删除的记录。';return}
   if(!remote.updated_at)throw Error('云端缺少并发版本信息，未删除记录。');
   const {data:rows,error}=await c.database.from('rat_state').delete().eq('revision',remote.revision).eq('updated_at',remote.updated_at).select('revision');

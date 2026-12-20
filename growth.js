@@ -139,7 +139,7 @@ function renderHomeSpotlight(){
   setPage('quick');
   if(page==='quick'&&!done)quickStart(principle.pair);
  };
- document.getElementById('homeGrowth').onclick=()=>setPage('growth');
+ document.getElementById('homeGrowth').onclick=()=>{setPage('growth');window.scrollTo(0,0)};
  box.querySelectorAll('[data-home-resume]').forEach(button=>{
   button.onclick=()=>remaining[Number(button.dataset.homeResume)].run();
  });

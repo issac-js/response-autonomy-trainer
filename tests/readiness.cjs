@@ -26,6 +26,139 @@ async function main(){
  async function beginCommunication(p){if(await p.locator('#communicationStart').isVisible())await p.click('#communicationStart')}
  async function toRate(p,ids=['RA-001']){await p.evaluate(ids=>start('single',ids),ids);await p.fill('#reply','合成原话：我先核对事实');await p.click('#commitSingle');await p.click('[data-choice=skip]')}
  async function mockedSync(p){await p.evaluate(()=>{cloudSession={user:{id:'fixture-user'}};cloudEnsureSession=async()=>cloudSession;cloudMeta={base:0,baseHash:'',owner:'',enabled:false,auto:false};cloudMetaWrite=()=>{};cloudClient={};})}
+ await test('classroom teaches all 120 concepts before practice, with offline judgment, rationale and editable feedback',async()=>{
+  const {c,p}=await fresh({viewport:{width:320,height:568},colorScheme:'dark'});
+  await c.setOffline(true);
+  const totals=await p.evaluate(()=>{
+   const questions=new Set(),examples=new Set();
+   let replies=0;
+   careGo('library');
+   for(let i=0;i<12;i++)for(let j=0;j<10;j++){
+    renderCare('lesson-'+i+'-'+j);
+    const [why,example,question,answer,reason]=LESSON_NOTES[i][j];
+    const get=s=>root.querySelector(s),lesson=get('.reader');
+    if(!lesson||!lesson.innerText.includes(why)||!lesson.innerText.includes(example)||!(get('.worked').compareDocumentPosition(get('.lesson-quiz'))&Node.DOCUMENT_POSITION_FOLLOWING))throw Error('Missing teaching '+i+' '+j);
+    questions.add(question);examples.add(example);
+    for(const value of [!answer,answer,'skip']){
+     get('[data-judge="'+value+'"]').click();
+     const result=get('#quizReply').textContent;
+     if(!result.includes(reason)||(value===answer)!==result.includes('抓住'))throw Error('No explanation '+i+' '+j);
+    }
+    for(const button of root.querySelectorAll('[data-reflect]')){
+     const id=button.dataset.reflect,input=document.getElementById(id),feedback=get('#result-'+id);
+     input.value='合成练习内容 <img onerror=x>';button.click();
+     if(!feedback.textContent.includes('合成练习内容')||feedback.querySelector('img'))throw Error('Response '+id);
+     input.dispatchEvent(new Event('input',{bubbles:true}));
+     if(feedback.textContent)throw Error('Stale reply '+id);
+     replies++;
+    }
+   }
+   return [questions.size,examples.size,replies,localStorage.getItem(BOOK_KEY),JSON.stringify([sessionStorage,localStorage]).includes('合成练习内容')];
+  });
+  assert.deepEqual(totals,[120,120,130,null,false]);
+  await c.close();
+ });
+ await test('classroom short message distinguishes private feelings from an unconfirmed handoff and supports review without grading',async()=>{
+  const {c,p}=await fresh({viewport:{width:320,height:568}});
+  await openTool(p,'[data-launch=library]');await p.fill('#careSearch','读心式推断');
+  await p.click('#careResults [data-care=lesson-8-1]');
+  assert.match(await p.innerText('.worked'),/三点/);
+  await p.click('[data-jump=lessonPractice]');
+  await p.click('[data-reflect=careFirst]');assert.match(await p.innerText('#result-careFirst'),/写一句/);
+  await p.fill('#careFirst','就事论事');await p.tap('[data-reflect=careFirst]');
+  assert.match(await p.innerText('#result-careFirst'),/失落/);
+  await p.click('#changeCase > summary');await p.fill('#careSecond','就事论事');await p.tap('[data-reflect=careSecond]');
+  assert.match(await p.innerText('#result-careSecond'),/两轮原话一样/);
+  assert.match(await p.innerText('#result-careSecond'),/请确认今天/);
+  await p.fill('#careSecond','请确认可以接收吗');await p.click('[data-reflect=careSecond]');
+  assert.doesNotMatch(await p.innerText('#result-careSecond'),/尚未看出|两轮原话一样/);
+  await p.click('[data-mark=again]');await p.reload();await openTool(p,'[data-launch=library]');
+  await p.click('.reader-progress > .care-links button');assert.equal(await p.inputValue('#careFirst'),'');
+  await p.click('[data-mark=clear]');await p.click('[data-care=library]');
+  assert.match(await p.innerText('.reader-progress'),/自评已理解 1/);
+  await p.click('.reader-progress summary');await p.click('#eraseMarks');
+  assert.deepEqual(await p.evaluate('[localStorage.getItem(BOOK_KEY),localStorage.getItem(STORE)]'),[null,null]);
+  await c.close();
+ });
+ await test('classroom tutor explicitly sends only the preview, supports follow-ups and protects unrelated text',async()=>{
+  const {c,p}=await fresh();
+  await p.evaluate(()=>{
+   careGo('lesson-8-1');window.calls=[];
+   loadCloudSdk=async()=>({llm:{models:{list:async()=>[{id:'fixture'}]},chat:{completions:{create:async function*(req){
+    calls.push(req.messages[1].content);yield {choices:[{delta:{content:'示范回应 '+calls.length}}]};
+   }}}}});
+  });
+  await p.fill('#careFirst','这是不发送的本机练习');
+  await p.click('[data-jump=lessonAsk]');await p.fill('#tutorText','请举例');
+  const send='#lessonAsk .ask-send',agree='#lessonAsk .authorize input';
+  assert.ok(await p.isDisabled(send));await p.check(agree);await p.fill('#tutorText','家庭场景呢');
+  assert.ok(await p.isDisabled(send));await p.check(agree);
+  const preview=await p.textContent('#lessonAsk .payload div');
+  await p.tap(send);await p.waitForFunction('calls.length===1');
+  assert.equal(await p.evaluate('calls[0]'),preview);assert.doesNotMatch(preview,/不发送/);
+  assert.match(await p.innerText('#lessonAsk .turns'),/示范回应 1/);assert.ok(await p.isDisabled(send));
+  await p.fill('#tutorText','再短一点');await p.check(agree);await p.click(send);
+  assert.match(await p.evaluate('calls[1]'),/家庭场景呢/);
+  await p.fill('#tutorText','单独问题');await p.uncheck('#lessonAsk .context-choice input');
+  await p.check(agree);await p.click(send);assert.doesNotMatch(await p.evaluate('calls[2]'),/示范回应/);
+  await p.click('#lessonAsk .ask-clear');assert.equal(await p.innerText('#lessonAsk .turns'),'');
+  await p.click('[data-comment=careFirst]');const area='#result-careFirst ';
+  await p.check(area+'.authorize input');await p.fill('#careFirst','改过的合成原话');assert.equal(await p.locator(area+'.ask-send').count(),0);
+  await p.click('[data-comment=careFirst]');await p.check(area+'.authorize input');await p.click(area+'.ask-send');
+  assert.match(await p.evaluate('calls[3]'),/改过的合成原话/);assert.doesNotMatch(await p.evaluate('calls[3]'),/单独问题/);
+  assert.match(await p.innerText(area+'.turns'),/示范回应 4/);
+  await p.click('[data-care=chapter-8]');
+  assert.doesNotMatch(await p.evaluate('JSON.stringify([sessionStorage,localStorage])'),/改过的合成原话|单独问题|家庭场景/);
+  await c.close();
+ });
+ await test('classroom safety, network errors and stale model messages never render an unsafe or invented answer',async()=>{
+  const {c,p}=await fresh();
+  await p.evaluate(()=>{
+   careGo('lesson-3-0');window.sent=0;
+   loadCloudSdk=async()=>({llm:{models:{list:async()=>[{id:'fixture'}]}}});
+   collect=async()=>{sent++;if(!window.output)throw Error();return output};
+  });
+  await p.click('[data-jump=lessonAsk]');
+  for(const text of ['想轻生','我要停药','我突发严重胸痛']){
+   await p.fill('#tutorText',text);assert.ok(await p.isDisabled('.authorize input'));
+   assert.ok(await p.isVisible('.ask-status [data-care]'));
+  }
+  assert.equal(await p.evaluate('sent'),0);
+  for(const out of ['','<img src=x onerror=alert(1)>','你一定患有抑郁症']){
+   await p.evaluate(v=>window.output=v,out);await p.fill('#tutorText','如何和人打招呼？');
+   await p.check('.authorize input');await p.click('.ask-send');
+   assert.equal(await p.locator('.turns .worked,.tutor img').count(),0);
+   assert.ok(await p.isDisabled('.ask-send'));assert.match(await p.innerText('.ask-status'),/不会自动重发|医生/);
+  }
+  await p.evaluate(()=>loadCloudSdk=()=>new Promise(r=>window.resume=()=>r({llm:{models:{list:async()=>[{id:'fixture'}]}}})));
+  await p.check('.authorize input');await p.click('.ask-send');await p.click('[data-care=chapter-3]');
+  await p.evaluate(()=>window.resume());assert.equal(await p.evaluate('sent'),3);
+  await c.close();
+ });
+ await test('classroom covers both boundary roles, kind words, a finite review and numbered card search',async()=>{
+  const {c,p}=await fresh();
+  for(const [route,field,id] of [['boundary','careAsk','careAsk'],['boundary','careLimit','careLimit'],['kind','kindLine','kindLine'],['review','review3','review']]){
+   await p.evaluate(r=>careGo(r),route);
+   if(field==='careLimit')await p.click('summary:has-text("换到接请求")');
+   await p.fill('#'+field,'合成一句');await p.click('[data-reflect="'+id+'"]');
+   assert.match(await p.innerText('#result-'+id),/合成一句/);
+  }
+  await openTool(p,'[data-nav=bank]');await p.fill('#search','ra-001');
+  assert.equal(await p.locator('#bankrows [data-start]').count(),1);
+  await p.fill('#search','ZZunknown');assert.match(await p.innerText('#bankrows'),/没找到/);
+  await c.close();
+ });
+ await test('classroom account switch blocks manual overwrite from a different owner',async()=>{
+  const {c,p}=await fresh();await mockedSync(p);
+  const r=await p.evaluate(async()=>{
+   cloudMeta.owner='unrelated';let sent=0;cloudPull=async()=>{sent++;return null};
+   const status=await cloudPush(true);
+   const prior=cloudFlash;await cloudPullNow();return [status.status,sent,prior,cloudFlash];
+  });
+  assert.deepEqual(r.slice(0,2),['conflict',0]);assert.match(r[2],/阻止上传/);assert.match(r[3],/阻止覆盖/);
+  await c.close();
+ });
+
  await test('growth maps conditions to editable plans and one-field observations without counting unknowns',async()=>{
   const {c,p}=await fresh();
   assert.equal(await p.locator('#homeSpotlight .path-row:visible').count(),3);
@@ -36,6 +169,13 @@ async function main(){
   for(const text of ['合成交接一','合成交接二']){
    await p.fill('#communicationOwn',text);await p.click('#communicationCommit');
   }
+  await p.click('.turn-review > summary');
+  await p.selectOption('.turn-review select','1');
+  assert.equal(await p.inputValue('.turn-review textarea'),'合成交接二');
+  await p.fill('.turn-review textarea','改写用于点评');await p.click('.turn-review > button');
+  assert.match(await p.innerText('.turn-review .payload div'),/改写用于点评/);
+  assert.doesNotMatch(await p.innerText('.turn-review .payload div'),/合成交接一|合成交接二/);
+  assert.equal(await p.evaluate('communicationProgress.delivery.answers[1]'),'合成交接二');
   await p.click('#communicationTransfer');
   assert.match(await p.inputValue('#realContext'),/同事想提前/);
   assert.match(await p.inputValue('#realAction'),/待核项/);
@@ -60,12 +200,14 @@ async function main(){
    await p.fill('#dialogueOwn','合成原话');await p.click('#commitReply');
    await p.click('[data-dialogue-choice="0"]');await p.click('#dialogueNext');
   }
+  assert.equal(await p.locator('.turn-review option').count(),3);
   await p.click('#dialogueVariant');assert.equal(await p.inputValue('#communicationLesson'),'privacy');
   await openTool(p,'[data-nav=coach]');await p.selectOption('#coachScenario','work');
   await p.fill('#coachPrediction','可能忘记重点');await p.click('#coachStart');
   for(let i=0;i<3;i++){
    await p.fill('#coachOwn','练习里的私密描述');await p.click('#coachCommit');await p.click('[data-coach-action=fact]');
   }
+  assert.equal(await p.locator('.turn-review option').count(),3);
   await p.click('#coachFinish');await p.click('#lastPlan');
   assert.equal(await p.inputValue('#realPrediction'),'可能忘记重点');
   assert.match(await p.inputValue('#realAction'),/下一步/);
@@ -390,7 +532,7 @@ async function main(){
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await openTool(p,'[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/1\.5\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await openTool(p,'[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/2\.0\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
   const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');
@@ -755,7 +897,7 @@ async function main(){
   const {c,p}=await fresh({serviceWorkers:'allow'});
   try{
    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
-   navigationStatus=503;await p.reload();await p.click('#toolsToggle');assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'1.5.0');
+   navigationStatus=503;await p.reload();await p.click('#toolsToggle');assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'2.0.0');
    navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
   }finally{navigationStatus=200;await c.close()}
  });
@@ -770,7 +912,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'1.5.0');
+  assert.equal(await p.evaluate('APP_VERSION'),'2.0.0');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();
