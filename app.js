@@ -12,8 +12,11 @@ const clearTimer=()=>{if(timerHandle){clearInterval(timerHandle);timerHandle=nul
 function clearPracticeStatus(){const status=document.getElementById('practiceStatus');if(status)status.textContent=''}
 let lastPracticePage='';
 function setPage(p){clearPracticeStatus();requestEpoch++;if(typeof practiceRemember==='function')practiceRemember();clearTimer();stopVoice();if(page==='coach'&&data.coach?.draft&&!storageFault){if(!save())return;unsavedClear('coachSim')}const left=({play:'card',quick:'quick',dialogue:'dialogue',coach:'coach',communication:'lesson'})[page];if(left)lastPracticePage=left;current=null;quickPracticing=false;communicationPracticing=false;page=p;render()}
-function nav(){document.getElementById('homeSpotlight').hidden=page!=='home'||!!storageFault;const active=page==='play'?(source==='single'?'bank':'home'):page;document.querySelectorAll('[data-nav]').forEach(b=>{const current=b.dataset.nav===active;b.classList.toggle('active',current);if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
-function render(){today=TODAY();nav();if(storageFault&&page!=='settings'&&page!=='care'){root.innerHTML=`<section class="panel"><h2>已有记录需要恢复</h2><p class="notice" role="alert">${safe(storageFault)}</p><button class="primary" onclick="appSettings()">前往备份与恢复</button></section>`;return}if(page==='home')renderHome();if(page==='communication')renderCommunication();if(page==='quick')renderQuickPractice();if(page==='care')renderCare();if(page==='bank')renderBank();if(page==='coach')renderCoach();if(page==='stats'){renderStats();renderDialogueStats();renderCoachHistory()};if(page==='dialogue')renderDialogue();if(page==='settings')renderSettings();if(page==='play')renderPlay()}
+function nav(){
+ closeTools();
+ document.body.classList.toggle('at-home',page==='home'&&!storageFault);
+ document.getElementById('homeSpotlight').hidden=page!=='home'||!!storageFault;const active=page==='play'?(source==='single'?'bank':'home'):page;document.querySelectorAll('[data-nav]').forEach(b=>{const current=b.dataset.nav===active;b.classList.toggle('active',current);if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+function render(){today=TODAY();nav();if(storageFault&&page!=='settings'&&page!=='care'){root.innerHTML=`<section class="panel"><h2>已有记录需要恢复</h2><p class="notice" role="alert">${safe(storageFault)}</p><button class="primary" onclick="appSettings()">前往备份与恢复</button></section>`;return}if(page==='growth')renderGrowth();if(page==='home')renderHome();if(page==='communication')renderCommunication();if(page==='quick')renderQuickPractice();if(page==='care')renderCare();if(page==='bank')renderBank();if(page==='coach')renderCoach();if(page==='stats'){renderStats();renderDialogueStats();renderCoachHistory()};if(page==='dialogue')renderDialogue();if(page==='settings')renderSettings();if(page==='play')renderPlay()}
 function homeContinuations(){
  const drafts=[];
  if(quickState&&quickState.step<quickState.ids.length){
@@ -43,30 +46,6 @@ function homeContinuations(){
  }
  return drafts;
 }
-function renderHomeSpotlight(){
- const box=document.getElementById('homeSpotlight');
- if(page!=='home'||storageFault){box.hidden=true;return}
- const drafts=homeContinuations();
- const preferred=drafts.find(draft=>draft.kind===lastPracticePage)||drafts[0];
- const remaining=drafts.filter(draft=>draft!==preferred);
- const principle=dailyPrinciple();
- const finishedToday=quickState&&quickState.step===quickState.ids.length&&principleForRound(quickState)?.id===principle.id;
- box.hidden=false;
- box.innerHTML=`<div class="home-label">${preferred?'接着练':finishedToday?'今日两题已完成':'今日两题'}</div>
-  <h2 id="homeNextTitle" tabindex="-1">${safe(preferred?preferred.title:principle.title)}</h2>
-  <p class="home-description">${safe(preferred?preferred.stage:finishedToday?'可以回看这次的条件对照和下一步。':'两道题，对照不同条件下的做法。可以随时暂停。')}</p>
-  <div class="home-actions"><span ${preferred?.kind==='card'?'id="practiceResume"':''}><button class="primary" id="homePrimary">${preferred?'继续上次练习':finishedToday?'回看今天两题':'先练两题'}</button></span><button class="ghost" data-care="start">先照顾自己</button><a href="#mainNavigation">浏览其他练习</a></div>
-  ${remaining.length?`<details><summary>其他未完成练习（${remaining.length}）</summary><div class="home-drafts">${remaining.map((draft,index)=>`<div ${draft.kind==='card'?'id="practiceResume"':''}><button class="ghost" data-home-resume="${index}">${safe(draft.title)} <span class="muted">· ${safe(draft.stage)}</span></button></div>`).join('')}</div></details>`:''}`;
- document.getElementById('homePrimary').onclick=()=>{
-  if(preferred){preferred.run();return}
-  if(resumeQuickPractice())return;
-  setPage('quick');
-  if(page==='quick'&&!finishedToday)quickStart(principle.pair);
- };
- box.querySelectorAll('[data-home-resume]').forEach(button=>{
-  button.onclick=()=>remaining[Number(button.dataset.homeResume)].run();
- });
-}
 function focusPracticeResult(id){
  const target=document.getElementById(id);
  if(!target)return;
@@ -80,26 +59,24 @@ function finishPractice(){
  setPage('home');
  focusPracticeResult('homeNextTitle');
 }
-function renderHome(){
- renderHomeSpotlight();
- const summary=stats();
- root.innerHTML=`${careWelcome()}<section class="panel home-library"><h2>卡片与复习</h2>
-  <p class="muted">${summary.due} 张到期卡片 · 今日可学 ${summary.newRemain} 张新卡</p>
-  <div class="actions"><button class="secondary" id="daily">开始今日卡片</button><button class="ghost" id="random">混合自由练习</button></div>
-  <details id="homeOther"><summary>查看专题与练习方式</summary><div class="actions">
-   <button class="ghost" id="quickHome" onclick="setPage('quick')">自选题型刷题</button>
-   <button class="ghost" id="paceHome" data-pace-topic="observe">心急还是事急？</button>
-   <button class="ghost" onclick="coachOpen()">进入个人练习</button>
-  </div></details>
- </section>${renderDailyPrinciple({actions:false})}`;
- bindDailyPrinciple();
- document.getElementById('daily').onclick=()=>start('daily');
- document.getElementById('random').onclick=()=>start('mixed');
-}
 function start(kind,ids){requestEpoch++;challengeLevel=null;stopVoice();today=TODAY();source=kind;let due=dueList().map(c=>c.id),fresh=freshList().slice(0,Math.max(0,data.settings.newPerDay-startedToday())).map(c=>c.id);
 if(ids)session=[...ids];else if(kind==='daily')session=[...due,...fresh];else session=[...CARDS.map(x=>x.id)].sort(()=>Math.random()-.5).slice(0,Math.min(10,CARDS.length));
 if(!session.length){alert('目前没有到期卡或新卡。可以选择“混合自由练习”。');return}page='play';nav();advance()}
-function renderBank(){let groups=[...new Set(CARDS.map(x=>x.group))];root.innerHTML=`<section class="panel"><h2>随机挑战</h2><p class="small muted">按难度实时生成新题，训练识别而不是背句子。需要联网；生成题不进入卡片库统计，但会记录在复盘历史。</p><div class="actions"><button class="secondary" data-challenge="ramp">难度递增</button><button class="secondary" data-challenge="hard">高难度</button><button class="secondary" data-challenge="hell">地狱</button></div></section><section class="panel"><h2>${CARDS.length}张情境卡片</h2><p class="muted">可按主题筛选，也可点击单张卡开始完整练习。浏览卡片不会自动泄露答案。</p><div class="filters"><select id="group"><option value="">全部主题</option>${groups.map(g=>`<option value="${safe(g)}">${safe(g)}</option>`).join('')}</select><input type="text" id="search" placeholder="搜索提问、情境或关键词" aria-label="搜索卡片"></div><div id="bankrows"></div></section>`;let g=document.getElementById('group'),s=document.getElementById('search');const update=()=>{let list=CARDS.filter(c=>(!g.value||c.group===g.value)&&(!s.value||[c.question,c.signal,c.scene,c.group].join(' ').includes(s.value.trim())));document.getElementById('bankrows').innerHTML=list.map(c=>`<div class="tablelike"><div><div><span class="tag">${safe(c.id)}</span> · ${safe(c.signal)} ${unsavedHas('single',c.id)?'<span class="tag">有未提交草稿</span>':''}</div><div class="small muted">${safe(c.question)}</div></div><button class="ghost" data-start="${c.id}">练习</button></div>`).join('')||'<p class="muted">无匹配卡片。</p>';document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>start('single',[b.dataset.start]))};g.onchange=update;s.oninput=update;update();root.querySelectorAll('[data-challenge]').forEach(b=>b.onclick=()=>startChallenge(b.dataset.challenge));renderPreparation()}
+function renderBank(){let groups=[...new Set(CARDS.map(x=>x.group))];root.innerHTML=`<section class="panel"><h2>随机挑战</h2><p class="small muted">按难度实时生成新题，训练识别而不是背句子。需要联网；生成题不进入卡片库统计，但会记录在复盘历史。</p><div class="actions"><button class="secondary" data-challenge="ramp">难度递增</button><button class="secondary" data-challenge="hard">高难度</button><button class="secondary" data-challenge="hell">地狱</button></div></section><section class="panel"><h2>${CARDS.length}张情境卡片</h2><p class="muted">可按主题筛选，也可点击单张卡开始完整练习。浏览卡片不会自动泄露答案。</p><div class="filters"><select id="group"><option value="">全部主题</option>${groups.map(g=>`<option value="${safe(g)}">${safe(g)}</option>`).join('')}</select><input type="text" id="search" placeholder="搜索提问、情境或关键词" aria-label="搜索卡片"></div><div id="bankrows"></div></section>`;let g=document.getElementById('group'),s=document.getElementById('search');const update=()=>{let list=CARDS.filter(c=>(!g.value||c.group===g.value)&&(!s.value||[c.question,c.signal,c.scene,c.group].join(' ').includes(s.value.trim())));const rows=document.getElementById('bankrows');
+ let limit=8;
+ function showMatches(){
+  rows.innerHTML=list.slice(0,limit).map(c=>`<div class="tablelike"><div><div><span class="tag">${safe(c.id)}</span> · ${safe(c.signal)} ${unsavedHas('single',c.id)?'<span class="tag">有未提交草稿</span>':''}</div><div class="small muted">${safe(c.question)}</div></div><button class="ghost" data-start="${c.id}">练习</button></div>`).join('')||'<p class="muted">无匹配卡片。</p>';
+  if(list.length>limit){
+   const more=document.createElement('button');
+   more.className='secondary';
+   more.textContent='再看几张 · 还有 '+(list.length-limit)+' 张';
+   more.onclick=()=>{limit+=8;showMatches()};
+   rows.append(more);
+  }
+  rows.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>start('single',[b.dataset.start]));
+ }
+ showMatches();
+ };g.onchange=update;s.oninput=update;update();root.querySelectorAll('[data-challenge]').forEach(b=>b.onclick=()=>startChallenge(b.dataset.challenge));renderPreparation()}
 const CHALLENGE_LABEL={ramp:'难度递增',hard:'高难',hell:'地狱'};
 function challengeLevelFor(){if(challengeLevel==='hell')return '地狱';if(challengeLevel==='hard')return '高难';return challengeStep<3?'进阶':challengeStep<6?'高难':'地狱'}
 async function startChallenge(level,step=0){challengeLevel=level;challengeStep=step;await generateNext()}
@@ -201,8 +178,9 @@ function nextDialogue(match){
 function renderDialogueFinished(){
  const ds=dialogueState,steps=ds.steps,total=steps.reduce((a,x)=>a+x.score,0),max=steps.length*2;
  root.innerHTML=`<section class="panel"><span class="pill">完整模拟已完成</span><h2>${safe(ds.scenario.title)}</h2><p>完成脚本只是第一步。接下来只带走一个判断、练一句自己的话，再到低风险交流中试一次。</p><details><summary>查看脚本选择与自评记录（不代表现实能力）</summary><div class="grid"><div class="stat"><strong>${total}/${max}</strong><span>选择策略得分</span></div><div class="stat"><strong>${steps.filter(x=>x.match).length}/${steps.length}</strong><span>自评：原话与选项一致</span></div><div class="stat"><strong>${steps.length}</strong><span>完成的对话轮数</span></div></div><p class="muted small">得分只代表预设策略选择；一致轮数也是你的自评，不是能力测量。选对参考行动不等于已经能独立说出来。</p></details>${steps.map(x=>`<details><summary>第${x.turn}轮 · ${x.score===2?'较合适':x.score===1?'部分有效':'有待改进'}</summary><div class="small"><b>对方：</b>${safe(x.prompt)}</div><div class="small"><b>你写的：</b>${safe(x.own)}</div><div class="small"><b>选的：</b>${safe(x.chosen)}</div><div class="small"><b>解析：</b>${safe(x.reason)}</div></details>`).join('')}<section class="notice" aria-label="模拟后的内化步骤"><h3>练完之后：理解 → 说出 → 变式 → 实践</h3><ol><li><b>只选一轮：</b>展开上面的原话与参考行动，找一个值得保留或调整的判断，不要求每轮都完美。</li><li><b>收起示范再说一次：</b>用自己的话口头回应，再重新练这一个场景；无需背参考句。</li><li><b>改变条件：</b>如果换成熟悉朋友倾诉、正式职责核查，或事实尚不清楚，还会这样说吗？在“沟通方法”中练条件变化。</li><li><b>低风险试一次：</b>写一个具体预测和小动作，之后记录实际观察；结果未知也可保存。复盘一次后回到生活，不必反复检查自己。</li></ol><p>进步可以是更能察觉、独立表达、按反馈调整与修复，不要求焦虑归零或对方立即满意。</p></section><p id="dialogueTransferStatus" class="small" role="status"></p><div class="actions"><button class="primary" id="againScene">收起示范 · 再练本场景</button><button class="secondary" id="dialogueVariant">到沟通方法练条件变化</button><button class="secondary" id="dialogueTransfer">填写一次真实交流计划</button><button class="secondary" id="sceneHome">返回情境库</button></div></section>`;
- document.getElementById('dialogueVariant').onclick=()=>setPage('communication');
- document.getElementById('dialogueTransfer').onclick=()=>openRealPractice('', 'dialogueTransferStatus');
+ const related=situationLessons[ds.scenario.id];
+ document.getElementById('dialogueVariant').onclick=()=>openRelatedLesson(related);
+ document.getElementById('dialogueTransfer').onclick=()=>planFromLesson(related,'dialogueTransferStatus');
  document.getElementById('againScene').onclick=()=>startDialogue(ds.scenario.id);
  document.getElementById('sceneHome').onclick=()=>{stopVoice();unsavedClear('dialogue',ds.scenario.id);dialogueClear();dialogueState=null;renderDialogue()};
 }
@@ -212,4 +190,4 @@ function renderDialogueStats(){
  root.insertAdjacentHTML('beforeend',`<section class="panel"><h2>多轮对话练习记录</h2><p class="muted small">模拟成绩是预设选项评分，自由表达仍依赖自评和现实复盘。</p><div class="grid"><div class="stat"><strong>${hist.length}</strong><span>完成的模拟</span></div><div class="stat"><strong>${hist.length?Math.round(100*hist.reduce((a,x)=>a+x.score,0)/Math.max(1,hist.reduce((a,x)=>a+x.max,0))):0}%</strong><span>策略选择得分率</span></div><div class="stat"><strong>${hist.reduce((a,x)=>a+x.steps.length,0)}</strong><span>对话轮次</span></div></div>${recent.map(x=>`<div class="tablelike"><div><b>${safe(x.title||x.scenario)}</b><div class="small muted">${safe(x.date)}</div></div><span class="small">${x.score}/${x.max}</span></div>`).join('')||'<p class="small muted">尚未完成多轮模拟。</p>'}</section>`);
 }
 
-window.appSettings=()=>setPage('settings');window.appBack=()=>setPage('home');window.appMix=()=>start('mixed');document.querySelectorAll('[data-nav]').forEach(x=>x.onclick=()=>setPage(x.dataset.nav));document.addEventListener('DOMContentLoaded',render,{once:true});
+window.appSettings=()=>setPage('settings');window.appBack=()=>setPage('home');window.appMix=()=>start('mixed');document.querySelectorAll('[data-nav]').forEach(x=>x.onclick=()=>setPage(x.dataset.nav));bindTools();document.addEventListener('DOMContentLoaded',render,{once:true});

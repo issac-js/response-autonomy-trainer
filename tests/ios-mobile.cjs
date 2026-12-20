@@ -57,7 +57,8 @@ async function main(){
 
  await test('primary controls meet the 44px touch target',async()=>{
   await p.evaluate('setPage("home")');
-  const nav=await p.evaluate(()=>[...document.querySelectorAll('[data-nav]')].map(el=>el.getBoundingClientRect().height));
+  await p.click('#toolsToggle');
+  const nav=await p.evaluate(()=>[...document.querySelectorAll('#toolList [data-nav]')].map(el=>el.getBoundingClientRect().height));
   assert.ok(nav.every(h=>h>=44),'nav heights '+nav.join(','));
   const btn=await p.evaluate(()=>document.getElementById('daily').getBoundingClientRect().height);
   assert.ok(btn>=44,'daily button '+btn);

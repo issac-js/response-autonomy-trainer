@@ -181,3 +181,45 @@ const CARE_LIBRARY = [
     ]
   }
 ];
+
+// Stable lesson order within each chapter. Care-only activities never transfer text.
+const careActivityNames={
+ rest:'歇一会儿',kind:'换一句温柔的话',energy:'按精力选一步',help:'了解专业支持',
+ loop:'让反复回想停一停',boundary:'练习提出请求与拒绝',talk:'说说心里话',check:'回看生活变化'
+};
+const careApplications=[
+ ['rest','focus','observe','observe','talk','energy','energy','kind','rest','rest'],
+ ['kind','kind','agency','listen','rest','review','boundary','choice','repair','kind'],
+ ['observe','observe','focus','choice','choice','observe','choice','review','silence','loop'],
+ ['help','observe','focus','clarify','help','energy','review','check','agency','kind'],
+ ['help','energy','energy','focus','kind','kind','rest','energy','support','check'],
+ ['talk','kind','rest','rest','boundary','talk','choice','kind','support','loop'],
+ ['observe','observe','choice','risk','clarify','listen','choice','privacy','listen','coordinate'],
+ ['listen','listen','clarify','listen','appreciate','listen','support','privacy','coordinate','repair'],
+ [], // Workplace lessons use careWork for both prompts and topic.
+ ['privacy','choice','silence','risk','risk','risk','boundary','environment','agency','review'],
+ ['energy','energy','rest','energy','energy','energy','agency','kind','support','rest'],
+ ['help','help','help','help','help','help','help','help','help','check']
+];
+
+// Optional, fictional transfer cases. A change in context changes the decision.
+const chapterCases=[
+ ['会议上心跳加快，说明我讲错了吗？','身体唤醒能提醒你留意情况，却无法告诉你别人怎么想。可以先看有没有人提出具体疑问。','若出现新发剧烈胸痛、呼吸困难等急症，立即寻求急救，别只按紧张处理。'],
+ ['这次没搭上话，我就不擅长社交吗？','一次表现受疲劳、熟悉度和时机影响。想一个你曾自在开口的场合，找找当时哪些条件帮到了你。','如果在这个群体中一直被排斥，找可信的人核实情况，看看环境能否改变。'],
+ ['同事说“再看看”，是对我失望吗？','先把原话和自己的解释分开。如果工作还要往前走，可以问“你希望我补哪一部分？”','若对方已明确指出数据缺项，先处理那一项，不必再猜态度。'],
+ ['发完消息又想确认，值得再问一次吗？','反复确认可能短暂缓解不安，也可能让人越来越依赖确认。普通闲聊里，可以先把手机放下，做一件别的事。','如果是有时限的安全交接，按规定确认。焦虑持续影响生活时，可以寻求专业评估。'],
+ ['下班后连喜欢的事都不想做，怎么开始？','低落会让启动更费力，活动减少也会减少接触愉快经验的机会。可以只听半首熟悉的歌，没感到开心也可以停。','若低落或兴趣减退持续、加重或已影响吃饭工作，尽早求助，不用等到某个天数。'],
+ ['越提醒自己冷静，反而越紧张怎么办？','监视自己是否放松，可能让注意一直停在紧张上。试试看看身边一个熟悉的物件，允许感觉暂时还在。','如果练习让你更不舒服，随时停下。若身边有现实威胁，先去安全的地方。'],
+ ['群里没人反对，就表示每个人都同意吗？','人在群体里可能顾虑身份和气氛。给大家一个单独反馈的渠道，再说明确认的截止时间。','涉及授权时，沉默不能替代正式确认。'],
+ ['我约了两次午饭，都被婉拒了，还要再约吗？','友好也包括给对方选择。可以说“好的，以后想一起吃再叫我”，把下一次邀请留给对方。','如果对方主动提出另一个时间，再看自己是否方便。你也有选择。'],
+ ['任务总做不完，是我效率太低吗？','把任务、可用时间和依赖条件并排列出。带着一个具体冲突请负责人选优先级，比继续硬撑更容易看出问题在哪里。','若长期超负荷或有安全隐患，还需要组织层面的资源与保护。'],
+ ['同事请我用自己的账号替他完成审批，怎么答？','可以先帮忙核对材料。涉及权限和责任的操作，要核实身份、授权范围和正式流程。','如果已经误操作，及时走内部报告与止损流程。有人施压时，优先保护自己并寻求可信支持。'],
+ ['周末什么都没完成，算浪费了吗？','恢复、连接和完成任务都可能有价值。试着回想一个让自己稍微舒服的片刻，即使只是晒了会儿太阳。','如果休息后仍长期疲惫，或基本生活都很吃力，可以向医生说明变化，了解身心两方面的原因。'],
+ ['第一次就诊，必须先弄清自己得了什么病吗？','可以只说最近的变化、持续时间、对生活的影响和正在使用的药物。想问的事也可以写在纸上，带给医生。','若担心自己马上会受伤或无法保持安全，请立即联系当地急救或请人陪同去急诊，别等预约。']
+];
+function renderChapterCase(i){
+ const [question,idea,change]=chapterCases[i];
+ return `<details class="chapter-case"><summary>想一想 · ${safe(question)}</summary>
+ <p>可以先在心里答一句，也可以直接看看。</p><details><summary>一种思路与例外</summary>
+ <p>${safe(idea)}</p><p><b>换个条件</b>　${safe(change)}</p></details></details>`;
+}

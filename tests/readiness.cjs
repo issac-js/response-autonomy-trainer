@@ -4,6 +4,10 @@ const pw=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),outDir=process.env.RAT_RESULTS_DIR||'/tmp/rat-readiness';
 const result={engine:process.env.RAT_BROWSER||'chromium',tests:[],errors:[],externalRequests:[],limitations:['Device emulation, not a physical iPhone. Cloud and model responses are isolated fixtures.']};
 const allowed=new Set(['index.html','sw.js','manifest.webmanifest','vendor/workbuddy-cloud-sdk.js','assets/icon-180.png','assets/icon-512.png']);
+async function openTool(p,selector){
+ await p.click('#toolsToggle');
+ await p.click('#toolList '+selector);
+}
 async function main(){
  fs.mkdirSync(outDir,{recursive:true});
  let navigationStatus=200;
@@ -22,10 +26,84 @@ async function main(){
  async function beginCommunication(p){if(await p.locator('#communicationStart').isVisible())await p.click('#communicationStart')}
  async function toRate(p,ids=['RA-001']){await p.evaluate(ids=>start('single',ids),ids);await p.fill('#reply','合成原话：我先核对事实');await p.click('#commitSingle');await p.click('[data-choice=skip]')}
  async function mockedSync(p){await p.evaluate(()=>{cloudSession={user:{id:'fixture-user'}};cloudEnsureSession=async()=>cloudSession;cloudMeta={base:0,baseHash:'',owner:'',enabled:false,auto:false};cloudMetaWrite=()=>{};cloudClient={};})}
- await test('mobile recall uses compact shell and a visible primary action',async()=>{const {c,p}=await fresh();await p.click('#daily');assert.equal(await p.locator('.hero').isVisible(),false);const rect=await p.locator('#commitSingle').boundingBox();assert.ok(rect.y+rect.height<=p.viewportSize().height);assert.equal(await p.locator('[data-choice]').count(),0);await c.close()});
+ await test('growth maps conditions to editable plans and one-field observations without counting unknowns',async()=>{
+  const {c,p}=await fresh();
+  assert.equal(await p.locator('#homeSpotlight .path-row:visible').count(),3);
+  assert.equal(await p.locator('#toolList').isVisible(),false);
+  await openTool(p,'[data-nav=communication]');
+  await p.selectOption('#communicationLesson','delivery');
+  await beginCommunication(p);
+  for(const text of ['合成交接一','合成交接二']){
+   await p.fill('#communicationOwn',text);await p.click('#communicationCommit');
+  }
+  await p.click('#communicationTransfer');
+  assert.match(await p.inputValue('#realContext'),/同事想提前/);
+  assert.match(await p.inputValue('#realAction'),/待核项/);
+  assert.equal(await p.evaluate('data.coach.experiments.length'),0);
+  await p.fill('#realAction','合成动作');await p.click('#realPlan');
+  await p.reload();assert.match(await p.innerText('#homeGrowth'),/记一次尝试/);
+  assert.doesNotMatch(await p.innerText('body'),/合成动作/);
+  await p.click('#homeGrowth');await p.click('.coach-pending > summary');
+  assert.equal(await p.locator('#root textarea:visible').count(),1);
+  await p.fill('[id^=actual-]','合成观察 <img src=x>');await p.click('[data-observe]');
+  assert.equal(await p.locator('#root img').count(),0);
+  assert.match(await p.innerText('.growth-fact'),/合成观察/);
+  assert.equal(await p.evaluate('data.coach.experiments.length'),1);
+  assert.equal(await p.evaluate('coachMetrics().enough.total'),0);
+  await p.click('[data-next-lesson=observe]');assert.equal(await p.inputValue('#communicationLesson'),'observe');
+  await c.close();
+ });
+ await test('growth maps dialogue to the intended course and simulation to a real plan',async()=>{
+  const {c,p}=await fresh();
+  await p.evaluate(()=>{communicationLesson='appreciate';startDialogue('DL-01')});
+  for(let i=0;i<3;i++){
+   await p.fill('#dialogueOwn','合成原话');await p.click('#commitReply');
+   await p.click('[data-dialogue-choice="0"]');await p.click('#dialogueNext');
+  }
+  await p.click('#dialogueVariant');assert.equal(await p.inputValue('#communicationLesson'),'privacy');
+  await openTool(p,'[data-nav=coach]');await p.selectOption('#coachScenario','work');
+  await p.fill('#coachPrediction','可能忘记重点');await p.click('#coachStart');
+  for(let i=0;i<3;i++){
+   await p.fill('#coachOwn','练习里的私密描述');await p.click('#coachCommit');await p.click('[data-coach-action=fact]');
+  }
+  await p.click('#coachFinish');await p.click('#lastPlan');
+  assert.equal(await p.inputValue('#realPrediction'),'可能忘记重点');
+  assert.match(await p.inputValue('#realAction'),/下一步/);
+  assert.doesNotMatch(await p.inputValue('#realContext'),/私密描述/);
+  await p.click('#realPlan');await p.reload();await p.click('#homeGrowth');
+  await p.click('.coach-pending > summary');await p.fill('[id^=actual-]','忘了说更新时间');
+  await p.click('.observation-options summary');await p.selectOption('[id$="-enough"]','no');
+  await p.click('[data-observe]');await p.click('[data-next-lesson=brief]');
+  assert.equal(await p.inputValue('#communicationLesson'),'brief');
+  await c.close();
+ });
+ await test('growth local choices survive reload and all learning paths have a destination',async()=>{
+  const {c,p}=await fresh();
+  const previous=await p.evaluate(()=>{save({sync:false});return cloudSnapshot()});
+  await openTool(p,'[data-nav=settings]');
+  await p.selectOption('#focusTopic','delivery');await p.selectOption('#supportStyle','7');
+  await p.check('#quietHome');await p.click('#rememberStyle');await p.reload();
+  await p.click('#homePrimary');assert.equal(await p.inputValue('#communicationLesson'),'delivery');
+  await openTool(p,'[data-launch=talk]');assert.equal(await p.inputValue('#careMode'),'7');assert.ok(await p.isDisabled('#careSend'));
+  assert.equal(await p.evaluate('cloudSnapshot()'),previous);
+  assert.ok(await p.evaluate(()=>{
+   const valid=id=>COMMUNICATION_LESSONS.some(c=>c.id===id)&&!!practiceSteps[id];
+   return chapterCases.length===CARE_LIBRARY.length&&chapterCases.every((c,i)=>c.length===3&&careStudy('chapter',i,NaN).includes(safe(c[0])))&&
+    SCENARIOS.every(s=>valid(situationLessons[s.id]))&&Object.keys(PRACTICES).every(id=>valid(situationLessons[id]))&&
+    CARE_LIBRARY.every((chapter,i)=>chapter.lessons.every((_,j)=>{
+     const id=i===8?careWork[j][3]:careApplications[i][j];
+     return valid(id)||Object.hasOwn(careActivityNames,id);
+    }));
+  }));
+  await openTool(p,'[data-nav=settings]');await p.click('#forgetStyle');assert.equal(await p.evaluate('localStorage.getItem(PREFERENCE_KEY)'),null);
+  await openTool(p,'[data-nav=bank]');assert.equal(await p.locator('[data-start]').count(),8);
+  await p.click('#bankrows .secondary');assert.equal(await p.locator('[data-start]').count(),16);
+  await c.close();
+ });
+ await test('mobile recall uses compact shell and a visible primary action',async()=>{const {c,p}=await fresh();await openTool(p,'#daily');assert.equal(await p.locator('.hero').isVisible(),false);const rect=await p.locator('#commitSingle').boundingBox();assert.ok(rect.y+rect.height<=p.viewportSize().height);assert.equal(await p.locator('[data-choice]').count(),0);await c.close()});
  await test('typing keeps the commit directly after the answer and above optional voice controls',async()=>{
   const {c,p}=await fresh({viewport:{width:402,height:874}});
-  await p.click('#daily');await p.fill('#reply','I will confirm the facts.');
+  await openTool(p,'#daily');await p.fill('#reply','I will confirm the facts.');
   const layout=await p.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();
    return {gap:rect('commitSingle').top-rect('reply').bottom,below:rect('voice-slot').top>=rect('commitSingle').bottom};
@@ -39,7 +117,7 @@ async function main(){
  await test('keyboard layout yields to text input and first save tap completes once',async()=>{const {c,p}=await fresh();await toRate(p);await p.locator('.optional-review > summary').click();await p.fill('#reflection','合成复盘');assert.equal(await p.evaluate("document.body.classList.contains('keyboard-open')"),true);assert.equal(await p.locator('.grade-actions').evaluate(e=>getComputedStyle(e).position),'static');await p.click('[data-rate=good]');assert.equal(await p.evaluate('data.history.length'),1);await c.close()});
  await test('320px, landscape and enlarged text keep controls inside viewport',async()=>{const {c,p}=await fresh();for(const size of [{width:320,height:568},{width:844,height:390},{width:430,height:932}]){await p.setViewportSize(size);await toRate(p);await p.addStyleTag({content:'body{font-size:20px}button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await p.locator('[data-rate=easy]').isVisible())}await c.close()});
  await test('tab resume restores phase, answer, queue and reflection without recording a review',async()=>{const {c,p}=await fresh();await toRate(p,['RA-001','RA-002']);await p.locator('.optional-review > summary').click();await p.fill('#reflection','恢复这段复盘');await p.reload();await p.click('#practiceResume button');assert.equal(await p.evaluate('phase'),'rate');assert.equal(await p.evaluate('session[0]'),'RA-002');assert.equal(await p.evaluate('textDraft'),'合成原话：我先核对事实');assert.equal(await p.inputValue('#reflection'),'恢复这段复盘');assert.equal(await p.evaluate('data.history.length'),0);await c.close()});
- await test('persistent draft retention is opt-in, expires and can be cleared',async()=>{const {c,p}=await fresh();await p.click('[data-nav=settings]');await p.check('#keepPractice');await toRate(p);await p.evaluate(()=>{practiceRemember();sessionStorage.clear()});await p.reload();await p.click('#practiceResume button');assert.equal(await p.evaluate('phase'),'rate');await p.click('#practiceBack');await p.click('[data-nav=settings]');await p.uncheck('#keepPractice');assert.equal(await p.evaluate('localStorage.getItem(PRACTICE_KEY)'),null);await p.evaluate(()=>{const s=JSON.parse(sessionStorage.getItem(PRACTICE_KEY));s.at=Date.now()-8*86400000;sessionStorage.setItem(PRACTICE_KEY,JSON.stringify(s))});assert.equal(await p.evaluate('practiceRead()'),null);await c.close()});
+ await test('persistent draft retention is opt-in, expires and can be cleared',async()=>{const {c,p}=await fresh();await openTool(p,'[data-nav=settings]');await p.check('#keepPractice');await toRate(p);await p.evaluate(()=>{practiceRemember();sessionStorage.clear()});await p.reload();await p.click('#practiceResume button');assert.equal(await p.evaluate('phase'),'rate');await p.click('#practiceBack');await openTool(p,'[data-nav=settings]');await p.uncheck('#keepPractice');assert.equal(await p.evaluate('localStorage.getItem(PRACTICE_KEY)'),null);await p.evaluate(()=>{const s=JSON.parse(sessionStorage.getItem(PRACTICE_KEY));s.at=Date.now()-8*86400000;sessionStorage.setItem(PRACTICE_KEY,JSON.stringify(s))});assert.equal(await p.evaluate('practiceRead()'),null);await c.close()});
  await test('first generated challenge has all four options and preserves the complete question',async()=>{const {c,p}=await fresh();await p.evaluate(async()=>{aiGenerateCase=async()=>({...CARDS[0],id:'RA-901',group:'随机挑战',generated:true});await startChallenge('hard')});await p.fill('#reply','合成挑战回答');await p.click('#commitSingle');assert.equal(await p.locator('[data-choice="0"],[data-choice="1"],[data-choice="2"],[data-choice="3"]').count(),4);await p.click('[data-choice=skip]');await p.click('[data-rate=good]');assert.equal(await p.evaluate('generatedFor(data.history[0]).question'),await p.evaluate('CARDS[0].question'));assert.equal(await p.evaluate('Object.hasOwn(data.history[0],\"generatedCard\")'),false);assert.equal(await p.evaluate('Object.keys(data.cards).length'),0);assert.equal(await p.evaluate('startedToday()'),0);await c.close()});
  await test('generated ids do not reuse saved ids after a reload',async()=>{const {c,p}=await fresh();const ids=await p.evaluate(async()=>{const card={...CARDS[0],mechanism:'authority'};loadCloudSdk=async()=>({llm:{models:{list:async()=>[{id:'test'}]}}});collectWithFallback=async()=>({text:JSON.stringify(card)});const a=await aiGenerateCase('高难');data.cards[a.id]={};genLast=0;genSeq=0;const z=await aiGenerateCase('高难');return [a.id,z.id]});assert.notEqual(ids[0],ids[1]);await c.close()});
  await test('late AI feedback cannot render on another card',async()=>{const {c,p}=await fresh();await toRate(p,['RA-001','RA-002']);await p.evaluate(()=>{aiAnalyze=()=>new Promise(resolve=>window.finishAI=resolve)});await p.locator('.optional-review > summary').click();await p.click('#aiAnalyze');await p.click('[data-rate=good]');await p.fill('#reply','第二题原话');await p.click('#commitSingle');await p.click('[data-choice=skip]');await p.evaluate(()=>window.finishAI({fact:'上一题结果',boundary:'边界',length:'长度',rewrite:'示范'}));await p.waitForFunction('aiBusy===false');assert.equal(await p.textContent('#aiOut'),'');await c.close()});
@@ -50,16 +128,16 @@ async function main(){
  await test('edits during upload survive a delayed server acknowledgement',async()=>{const {c,p}=await fresh();await mockedSync(p);const v=await p.evaluate(async()=>{save();const remote={revision:data.revision,payload:JSON.parse(JSON.stringify(data)),updated_at:'2026-11-08T00:00:00Z'};await cloudBase(remote.payload,'fixture-user');data.writes={local:'上传版本'};save();cloudClient={database:{from:()=>({update:()=>{const q={eq:()=>q,select:async()=>{data.writes={local:'上传期间的新改动'};save();return {data:[{}]}}};return q}})}};await cloudPush(false,remote);return {value:data.writes.local,persisted:JSON.parse(localStorage.getItem(STORE)).writes.local}});assert.equal(v.value,'上传期间的新改动');assert.equal(v.persisted,v.value);await c.close()});
  await test('background sync defers adopting remote data during active recall',async()=>{const {c,p}=await fresh();await mockedSync(p);await p.evaluate(async()=>{save();await cloudBase(data,'fixture-user');const remote={revision:data.revision+1,payload:{...data,revision:data.revision+1,writes:{cloud:'云端新内容'}}};cloudPull=async()=>remote;start('single',['RA-001']);await cloudSync(false)});assert.equal(await p.locator('#reply').count(),1);assert.match(await p.evaluate('cloudFlash'),/保留当前练习/);await c.close()});
  await test('switching accounts never automatically uploads the previous account snapshot',async()=>{const {c,p}=await fresh();await mockedSync(p);await p.evaluate(async()=>{cloudMeta.owner='other-user';cloudPull=async()=>{throw Error('must not pull')};await cloudSync(true)});assert.match(await p.evaluate('cloudFlash'),/内容不同/);await c.close()});
- await test('expired input controls do not reactivate keyboard layout',async()=>{const {c,p}=await fresh();await p.click('[data-nav=settings]');await p.check('#timer');assert.equal(await p.evaluate("document.body.classList.contains('keyboard-open')"),false);await c.close()});
+ await test('expired input controls do not reactivate keyboard layout',async()=>{const {c,p}=await fresh();await openTool(p,'[data-nav=settings]');await p.check('#timer');assert.equal(await p.evaluate("document.body.classList.contains('keyboard-open')"),false);await c.close()});
  await test('all communication lessons require independent recall and a changed-condition reply without learning writes',async()=>{const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');for(const id of await p.evaluate('COMMUNICATION_LESSONS.map(x=>x.id)')){await p.evaluate(id=>{communicationLesson=id;setPage('communication')},id);assert.equal(await p.locator('.quote-reply').count(),0);assert.equal(await p.locator('#communicationCommit').isDisabled(),true);await beginCommunication(p);await p.fill('#communicationOwn','第一轮：我先听清需要');await p.click('#communicationCommit');assert.equal(await p.locator('#communicationVariant').count(),1);assert.equal(await p.inputValue('#communicationOwn'),'');await beginCommunication(p);await p.fill('#communicationOwn','第二轮：条件变化，调整顺序');await p.click('#communicationCommit');assert.equal(await p.locator('#communicationTransfer').count(),1);await p.click('#communicationAgain');assert.equal(await p.inputValue('#communicationOwn'),'');assert.equal(await p.locator('#communicationVariant').count(),1)}assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close()});
- await test('communication session resumes and user text stays escaped',async()=>{const {c,p}=await fresh();await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');await beginCommunication(p);await p.fill('#communicationOwn','<img src=x onerror=window.injected=1>');await p.click('#communicationCommit');await p.reload();await p.click('[data-nav=communication]');assert.equal(await p.locator('#communicationVariant').count(),1);assert.equal(await p.locator('.quote-reply').textContent(),'<img src=x onerror=window.injected=1>');assert.equal(await p.locator('#root img').count(),0);assert.equal(await p.evaluate('window.injected'),undefined);await p.selectOption('#communicationLesson','observe');await p.reload();await p.click('[data-nav=communication]');assert.equal(await p.inputValue('#communicationLesson'),'observe');await c.close()});
- await test('real-plan handoff preserves an existing private draft and requires explicit saving',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{coachPane='real';setPage('coach')});await p.fill('#realContext','已有真实情境草稿');await p.click('[data-nav=communication]');for(let i=0;i<2;i++){await beginCommunication(p);await p.fill('#communicationOwn','合成独立回应');await p.click('#communicationCommit')}await p.click('#communicationTransfer');assert.equal(await p.inputValue('#realContext'),'已有真实情境草稿');assert.equal(await p.evaluate('data.coach.experiments.length'),0);await p.fill('#realPrediction','我的具体预测');await p.fill('#realAction','只试一次先复述');await p.click('#realPlan');assert.equal(await p.evaluate('data.coach.experiments[0].context'),'已有真实情境草稿');await c.close()});
- await test('clearing temporary drafts also clears communication progress',async()=>{const {c,p}=await fresh();await p.click('[data-nav=communication]');await beginCommunication(p);await p.fill('#communicationOwn','清除这段未提交原话');await p.click('#practiceBack');await p.locator('#unsavedNotice summary').click();await p.click('#unsavedClear');assert.equal(await p.evaluate('sessionStorage.getItem(COMMUNICATION_KEY)'),null);await p.reload();await p.click('[data-nav=communication]');assert.equal(await p.inputValue('#communicationOwn'),'');await c.close()});
- await test('communication lessons fit narrow and landscape screens with enlarged text',async()=>{const {c,p}=await fresh();await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');await p.addStyleTag({content:'body{font-size:20px}button{font-size:20px}'});for(const size of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){await p.setViewportSize(size);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await beginCommunication(p);await p.fill('#communicationOwn','合成判断');await p.click('#communicationCommit');if(await p.locator('#communicationTransfer').count())await p.click('#communicationAgain');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await p.locator('#communicationCommit').isVisible())}await p.screenshot({path:path.join(outDir,'communication-landscape.png')});await c.close()});
- await test('communication handoff never replaces an unfinished coach simulation',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{setPage('coach');coachBegin('book','合成预测',null)});const id=await p.evaluate('data.coach.draft.id');await p.click('#practiceBack');await p.click('[data-nav=communication]');for(let i=0;i<2;i++){await beginCommunication(p);await p.fill('#communicationOwn','合成原话');await p.click('#communicationCommit')}await p.click('#communicationTransfer');assert.equal(await p.evaluate('data.coach.draft.id'),id);assert.equal(await p.evaluate('page'),'communication');assert.match(await p.textContent('#communicationStatus'),/已有未完成模拟/);await c.close()});
+ await test('communication session resumes and user text stays escaped',async()=>{const {c,p}=await fresh();await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');await beginCommunication(p);await p.fill('#communicationOwn','<img src=x onerror=window.injected=1>');await p.click('#communicationCommit');await p.reload();await openTool(p,'[data-nav=communication]');assert.equal(await p.locator('#communicationVariant').count(),1);assert.equal(await p.locator('.quote-reply').textContent(),'<img src=x onerror=window.injected=1>');assert.equal(await p.locator('#root img').count(),0);assert.equal(await p.evaluate('window.injected'),undefined);await p.selectOption('#communicationLesson','observe');await p.reload();await openTool(p,'[data-nav=communication]');assert.equal(await p.inputValue('#communicationLesson'),'observe');await c.close()});
+ await test('real-plan handoff preserves an existing private draft and requires explicit saving',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{coachPane='real';setPage('coach')});await p.fill('#realContext','已有真实情境草稿');await openTool(p,'[data-nav=communication]');for(let i=0;i<2;i++){await beginCommunication(p);await p.fill('#communicationOwn','合成独立回应');await p.click('#communicationCommit')}await p.click('#communicationTransfer');assert.equal(await p.inputValue('#realContext'),'已有真实情境草稿');assert.equal(await p.evaluate('data.coach.experiments.length'),0);if(!await p.isVisible('#realPrediction'))await p.click('.plan-options summary');await p.fill('#realPrediction','我的具体预测');await p.fill('#realAction','只试一次先复述');await p.click('#realPlan');assert.equal(await p.evaluate('data.coach.experiments[0].context'),'已有真实情境草稿');await c.close()});
+ await test('clearing temporary drafts also clears communication progress',async()=>{const {c,p}=await fresh();await openTool(p,'[data-nav=communication]');await beginCommunication(p);await p.fill('#communicationOwn','清除这段未提交原话');await p.click('#practiceBack');await p.locator('#unsavedNotice summary').click();await p.click('#unsavedClear');assert.equal(await p.evaluate('sessionStorage.getItem(COMMUNICATION_KEY)'),null);await p.reload();await openTool(p,'[data-nav=communication]');assert.equal(await p.inputValue('#communicationOwn'),'');await c.close()});
+ await test('communication lessons fit narrow and landscape screens with enlarged text',async()=>{const {c,p}=await fresh();await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');await p.addStyleTag({content:'body{font-size:20px}button{font-size:20px}'});for(const size of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){await p.setViewportSize(size);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await beginCommunication(p);await p.fill('#communicationOwn','合成判断');await p.click('#communicationCommit');if(await p.locator('#communicationTransfer').count())await p.click('#communicationAgain');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await p.locator('#communicationCommit').isVisible())}await p.screenshot({path:path.join(outDir,'communication-landscape.png')});await c.close()});
+ await test('communication handoff never replaces an unfinished coach simulation',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{setPage('coach');coachBegin('book','合成预测',null)});const id=await p.evaluate('data.coach.draft.id');await p.click('#practiceBack');await openTool(p,'[data-nav=communication]');for(let i=0;i<2;i++){await beginCommunication(p);await p.fill('#communicationOwn','合成原话');await p.click('#communicationCommit')}await p.click('#communicationTransfer');assert.equal(await p.evaluate('data.coach.draft.id'),id);assert.equal(await p.evaluate('page'),'communication');assert.match(await p.textContent('#communicationStatus'),/已有未完成模拟/);await c.close()});
  await test('unmatched dialogue preserves wording and never marks a reference route as a match',async()=>{const {c,p}=await fresh();await p.evaluate(()=>startDialogue('DL-05'));await p.fill('#dialogueOwn','哦');await p.click('#commitReply');await p.click('#dialogueUnmatched');await p.reload();await p.evaluate(()=>startDialogue('DL-05'));await p.click('[data-dialogue-choice="1"]');assert.equal(await p.locator('#realMatch').isDisabled(),true);assert.match(await p.locator('#root').innerText(),/未评价你的原话/);await p.evaluate(()=>nextDialogue(true));assert.equal(await p.evaluate('dialogueState.steps[0].match'),false);assert.equal(await p.evaluate('dialogueState.steps[0].own'),'哦');assert.equal(await p.evaluate('data.dialogueHistory.length'),0);await c.close()});
  await test('mismatched dialogue can return to independent response without recording an attempt',async()=>{const {c,p}=await fresh();await p.evaluate(()=>startDialogue('DL-05'));await p.fill('#dialogueOwn','你说话怪怪的');await p.click('#commitReply');await p.click('[data-dialogue-choice="1"]');await p.click('#dialogueRevise');assert.equal(await p.inputValue('#dialogueOwn'),'你说话怪怪的');assert.equal(await p.locator('[data-dialogue-choice]').count(),0);await p.fill('#dialogueOwn','我们先说具体哪件事');await p.click('#commitReply');assert.equal(await p.evaluate('dialogueState.steps.length'),0);assert.equal(await p.evaluate('data.dialogueHistory.length'),0);await c.close()});
- await test('discomfort descriptions keep numeric storage and an optional unanswered state',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{coachPane='real';setPage('coach')});assert.equal(await p.inputValue('#realBefore'),'');const labels=await p.locator('#realBefore option').allTextContents();assert.equal(labels.length,12);assert.ok(labels.slice(1).every(label=>label.includes(' · ')));assert.match(labels[1],/很平静/);assert.match(labels[11],/最强不适/);await p.selectOption('#realBefore','5');assert.equal(await p.evaluate("coachScore('realBefore')"),5);await p.selectOption('#realBefore','');assert.equal(await p.evaluate("coachScore('realBefore')"),null);await c.close()});
+ await test('discomfort descriptions keep numeric storage and an optional unanswered state',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{coachPane='real';setPage('coach')});assert.equal(await p.inputValue('#realBefore'),'');const labels=await p.locator('#realBefore option').allTextContents();assert.equal(labels.length,12);assert.ok(labels.slice(1).every(label=>label.includes(' · ')));assert.match(labels[1],/很平静/);assert.match(labels[11],/最强不适/);await p.click('.plan-options summary');await p.selectOption('#realBefore','5');assert.equal(await p.evaluate("coachScore('realBefore')"),5);await p.selectOption('#realBefore','');assert.equal(await p.evaluate("coachScore('realBefore')"),null);await c.close()});
  await test('preparation is opt-in and cached challenges make zero generation calls',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{window.prepares=0;window.generates=0;aiGenerateBatch=async(level,count)=>{window.prepares++;return Array.from({length:count},(_,i)=>({...CARDS[0],id:'RA-'+(900+i),generated:true,level}))};aiGenerateCase=async()=>{window.generates++;throw Error('unexpected model call')};setPage('bank')});assert.equal(await p.evaluate('window.prepares'),0);await p.selectOption('#prepareLevel','高难');await p.click('#prepareCases');await p.waitForFunction('preparationBusy===false');assert.equal(await p.evaluate('window.prepares'),1);assert.equal(await p.evaluate('preparedRead().length'),3);await p.click('[data-challenge=hard]');assert.equal(await p.locator('#reply').count(),1);assert.equal(await p.evaluate('window.generates'),0);assert.equal(await p.evaluate('preparedRead().length'),2);assert.equal(await p.evaluate('data.history.length'),0);await c.close()});
  await test('batch generation validates every item and caches model discovery across requests',async()=>{const {c,p}=await fresh();const result=await p.evaluate(async()=>{let lists=0,requests=0;loadCloudSdk=async()=>({llm:{models:{list:async()=>{lists++;return [{id:'fixture-model'}]}}}});collectWithFallback=async()=>{requests++;return {text:JSON.stringify({cases:Array.from({length:3},(_,i)=>({...CARDS[53],question:'合成问题第'+i+'条'}))})}};const cards=await aiGenerateBatch('高难',3);genLast=0;collectWithFallback=async()=>{requests++;return {text:JSON.stringify(CARDS[53])}};await aiGenerateCase('高难');return {lists,requests,ids:cards.map(c=>c.id)}});assert.equal(result.lists,1);assert.equal(result.requests,2);assert.equal(new Set(result.ids).size,3);await c.close()});
  await test('invalid prepared batches never enter the queue',async()=>{const {c,p}=await fresh();await p.evaluate(()=>{putPrepared({...CARDS[0],id:'RA-900',generated:true,level:'高难'});loadCloudSdk=async()=>({llm:{models:{list:async()=>[{id:'fixture'}]}}});collectWithFallback=async()=>({text:JSON.stringify({cases:[CARDS[53],{bad:true},CARDS[53]]})})});await assert.rejects(()=>p.evaluate(()=>aiGenerateBatch('高难',3)));assert.equal(await p.evaluate('preparedRead().length'),1);assert.equal(await p.evaluate('generationInFlight'),false);await c.close()});
@@ -108,7 +186,7 @@ async function main(){
  }
  await test('HTTPS startup restores SDK persistence across reload with automatic sync disabled',async()=>{
   const {c,p,calls}=await authPage();await p.waitForFunction("cloudAuthState==='signed-in'");
-  await p.click('[data-nav=settings]');await p.waitForFunction('!cloudRestorePending');
+  await openTool(p,'[data-nav=settings]');await p.waitForFunction('!cloudRestorePending');
   assert.equal(await p.locator('#cloudSignOut').count(),1);assert.equal(await p.locator('#cloudEmail').count(),0);
   assert.equal(calls.length,0);const before=await p.evaluate('localStorage.getItem(STORE)');
   await p.reload();await p.waitForFunction("cloudAuthState==='signed-in'");
@@ -140,7 +218,7 @@ async function main(){
  await test('rejected refresh credentials offer OTP instead of claiming a recoverable session',async()=>{
   const {c,p}=await authPage({expired:true,token:route=>route.fulfill({status:401,json:{error:'invalid_grant',error_description:'fixture credentials revoked'}})});
   await p.waitForFunction("cloudAuthState==='signed-out'&&!cloudRestorePending");
-  await p.click('[data-nav=settings]');assert.equal(await p.locator('#cloudEmail').count(),1);
+  await openTool(p,'[data-nav=settings]');assert.equal(await p.locator('#cloudEmail').count(),1);
   assert.equal(await p.evaluate('cloudMeta.remember'),false);
   assert.equal(await p.evaluate("localStorage.getItem('workbuddy-cloud.session.'+CLOUD_CFG.publishableKey)"),null);await c.close();
  });
@@ -166,11 +244,11 @@ async function main(){
   await p.waitForFunction('!!cloudSessionPending');const before=await p.evaluate('localStorage.getItem(STORE)');
   await p.evaluate(()=>cloudSignOut());release();await p.waitForFunction('!cloudRestorePending');
   assert.equal(await p.evaluate('cloudSession'),null);assert.equal(await p.evaluate('cloudMeta.remember'),false);
-  await p.reload();await p.click('[data-nav=settings]');assert.equal(await p.locator('#cloudEmail').count(),1);
+  await p.reload();await openTool(p,'[data-nav=settings]');assert.equal(await p.locator('#cloudEmail').count(),1);
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick practice is available from home and keeps answers hidden until one explicit submission',async()=>{
-  const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
+  const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=quick]');
   await p.click('#quickStart');assert.equal(await p.locator('#quickFeedback').count(),0);assert.equal(await p.locator('#quickSubmit').isDisabled(),true);
   const kinds=await p.evaluate('quickState.ids.map(id=>quickQuestion(id).kind)');for(const kind of ['single','multi','boolean'])assert.equal(kinds.filter(k=>k===kind).length,2);
   const n=await p.evaluate('quickQuestion(quickState.ids[0]).correct[0]');await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');
@@ -179,7 +257,7 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('all quick questions give answers and explanations without scheduling a review',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=quick]');
   const ids=await p.evaluate('QUICK_BANK.map(q=>q.id)');for(const id of ids){
    await p.evaluate(id=>quickStart([id]),id);const picks=await p.evaluate(id=>quickQuestion(id).correct,id);
    for(const n of picks)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');
@@ -189,25 +267,25 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
  });
  await test('partial and extra multi-choice answers fail and wrong-question retry starts a distinct round',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q11']));
+  const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');await p.evaluate(()=>quickStart(['Q11']));
   await p.click('[data-quick-choice="0"]');await p.click('#quickSubmit');await p.click('#quickNext');assert.match(await p.locator('#root').textContent(),/0\/1 题与参考答案一致/);
   await p.click('#quickRetry');assert.equal(await p.evaluate('quickState.answers.length'),0);for(const n of [0,1,2,3])await p.click(`[data-quick-choice="${n}"]`);
   await p.click('#quickSubmit');await p.click('#quickNext');assert.match(await p.locator('#root').textContent(),/0\/1 题与参考答案一致/);
   await p.click('#quickRetry');for(const n of [0,1,3])await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');await p.click('#quickNext');assert.match(await p.locator('#root').textContent(),/1\/1 题与参考答案一致/);await c.close();
  });
  await test('quick selections and locked first answers survive reload, with single-choice replacement and keyboard submission',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q01','Q03']));
+  const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');await p.evaluate(()=>quickStart(['Q01','Q03']));
   await p.click('[data-quick-choice="0"]');await p.click('[data-quick-choice="1"]');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
-  const id=await p.evaluate('quickState.ids[0]');await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('quickState.ids[0]'),id);assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
-  await p.locator('#quickSubmit').focus();await p.locator('#quickSubmit').press('Enter');await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');
+  const id=await p.evaluate('quickState.ids[0]');await p.reload();await openTool(p,'[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('quickState.ids[0]'),id);assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
+  await p.locator('#quickSubmit').focus();await p.locator('#quickSubmit').press('Enter');await p.reload();await openTool(p,'[data-nav=quick]');await p.click('#quickResume');
   assert.equal(await p.locator('#quickFeedback').count(),1);assert.equal(await p.evaluate('quickState.answers.length'),1);assert.equal(await p.locator('.quick-choice:not(:disabled)').count(),0);
   await p.click('#quickClearRound');assert.equal(await p.evaluate('sessionStorage.getItem(QUICK_KEY)'),null);assert.equal(await p.locator('#quickStart').count(),1);await c.close();
  });
  await test('quick topic filters and reading links preserve the independent-response exercise',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.selectOption('#quickTopic','privacy');await p.selectOption('#quickKind','boolean');await p.click('#quickStart');
+  const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');await p.selectOption('#quickTopic','privacy');await p.selectOption('#quickKind','boolean');await p.click('#quickStart');
   assert.equal(await p.evaluate("quickState.ids.every(id=>quickQuestion(id).topic==='privacy'&&quickQuestion(id).kind==='boolean')"),true);const pick=await p.evaluate('quickQuestion(quickState.ids[0]).correct[0]');await p.click(`[data-quick-choice="${pick}"]`);await p.click('#quickSubmit');
   await p.click('#quickLearn');assert.equal(await p.inputValue('#communicationLesson'),'privacy');assert.equal(await p.locator('#communicationGuide').count(),0);
-  await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.locator('#quickFeedback').count(),1);await c.close();
+  await openTool(p,'[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.locator('#quickFeedback').count(),1);await c.close();
  });
  await test('plain-language highlights remain selective, escaped and readable on small and dark screens',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{communicationLesson='observe';communicationProgress.observe={stage:2,answers:['自己的第一句','自己的第二句'],variant:'urgent'};setPage('communication')});
@@ -239,18 +317,18 @@ async function main(){
   await p.screenshot({path:path.join(outDir,'quick-landscape-dark.png'),fullPage:false});await c.close();
  });
  await test('all principle reminders link to exercises while preserving existing independent wording',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=communication]');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=communication]');
   await beginCommunication(p);await p.fill('#communicationOwn','这句原话要保留');await p.click('#practiceBack');await p.locator('#communicationPrinciples summary').click();assert.equal(await p.locator('[data-principle]').count(),6);
   for(const topic of ['brief','silence','agency','coordinate','focus','choice']){
    await p.click(`[data-principle="${topic}"]`);assert.equal(await p.inputValue('#communicationLesson'),topic);assert.equal(await p.locator('#communicationGuide').count(),0);
    await p.locator('#communicationPrinciples summary').click();
   }
   await p.selectOption('#communicationLesson','observe');assert.equal(await p.inputValue('#communicationOwn'),'这句原话要保留');
-  await p.reload();await p.click('[data-nav=communication]');assert.equal(await p.inputValue('#communicationOwn'),'这句原话要保留');
+  await p.reload();await openTool(p,'[data-nav=communication]');assert.equal(await p.inputValue('#communicationOwn'),'这句原话要保留');
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('new principle themes offer all three quick kinds and retain first-choice history only in tab storage',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=quick]');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=quick]');
   for(const topic of ['brief','silence','agency','focus','choice']){
    await p.selectOption('#quickTopic',topic);await p.click('#quickStart');
    assert.equal(await p.evaluate('quickState.ids.length'),6);assert.deepEqual((await p.evaluate('quickState.ids.map(id=>quickQuestion(id).kind)')).sort(),['boolean','boolean','multi','multi','single','single']);
@@ -264,7 +342,7 @@ async function main(){
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
  });
  await test('paired criticism variants distinguish verified omissions from repeated labels without grading the original reply',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','focus');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','focus');
   await beginCommunication(p);await p.fill('#communicationOwn','我先核对事实，不凭一句评价下结论');await p.click('#communicationCommit');
   await p.selectOption('#communicationVariant','omission');await beginCommunication(p);await p.fill('#communicationOwn','核实漏了一页，先补上再确认');await p.click('#communicationCommit');
   await p.locator('#communicationGuide summary').click();assert.match(await p.locator('#communicationGuide').textContent(),/先补齐并确认效果/);
@@ -305,17 +383,17 @@ async function main(){
   await p.locator('#aiRecall summary').click();await p.fill('#aiRecallOwn','我自己的巩固表达');await p.click('[data-rate=hard]');assert.equal(await p.evaluate('data.history.length'),1);assert.equal(await p.evaluate('data.history[0].fsrsLog.rating'),2);assert.equal(await p.evaluate('data.history[0].answer'),'合成原话：我先核对事实');await c.close();
  });
  await test('rotation persists across reopen, avoids recent rounds, and can reset without learning writes',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=quick]');await p.click('#quickStart');const first=await p.evaluate('quickState.ids.slice()');
+  const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');await p.click('#quickStart');const first=await p.evaluate('quickState.ids.slice()');
   for(let i=0;i<6;i++){const choices=await p.evaluate('quickQuestion(quickState.ids[quickState.step]).correct');for(const n of choices)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');await p.click('#quickNext')}
-  assert.equal(await p.evaluate('Object.keys(quickSeenRead()).length'),6);await p.reload();await p.click('[data-nav=quick]');await p.locator('details').filter({has:p.locator('#quickStart')}).locator('summary').click();await p.click('#quickStart');
+  assert.equal(await p.evaluate('Object.keys(quickSeenRead()).length'),6);await p.reload();await openTool(p,'[data-nav=quick]');await p.locator('details').filter({has:p.locator('#quickStart')}).locator('summary').click();await p.click('#quickStart');
   assert.ok((await p.evaluate('quickState.ids')).every(id=>!first.includes(id)));await p.click('#quickResetSeen');assert.equal(await p.evaluate('Object.keys(quickSeenRead()).length'),0);assert.equal(await p.evaluate('localStorage.getItem(STORE)'),null);await c.close();
  });
  await test('title footer and runtime version agree and update checking preserves local records',async()=>{
   const {c,p}=await fresh();assert.ok((await p.title()).includes(await p.evaluate('APP_VERSION')));assert.ok((await p.locator('.foot').textContent()).includes(await p.evaluate('APP_VERSION')));
-  await p.click('[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/1\.0\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
+  await openTool(p,'[data-nav=settings]');assert.match(await p.locator('#runtimeVersion').textContent(),/1\.5\.0/);const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#checkAppUpdate');await p.waitForFunction('!document.getElementById("checkAppUpdate").disabled');assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('quick landing and summary keep navigation while explicit practice can pause and resume',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=quick]');
+  const {c,p}=await fresh();await openTool(p,'[data-nav=quick]');
   assert.ok(await p.locator('.nav').isVisible());assert.ok(await p.locator('.hero').isVisible());assert.equal(await p.locator('#practiceBar').isVisible(),false);
   await p.evaluate(()=>quickStart(['Q01']));assert.equal(await p.locator('.nav').isVisible(),false);assert.ok(await p.locator('#practiceBack').isVisible());
   await p.click('[data-quick-choice="1"]');await p.click('#practiceBack');assert.equal(await p.evaluate('page'),'quick');assert.ok(await p.locator('.nav').isVisible());
@@ -324,12 +402,12 @@ async function main(){
   assert.equal(await p.locator('.mobile-actions').count(),0);await c.close();
  });
  await test('communication reading and completed feedback retain navigation and paused text resumes explicitly',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=communication]');
+  const {c,p}=await fresh();await openTool(p,'[data-nav=communication]');
   assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);assert.equal(await p.locator('#communicationCommit').isVisible(),false);
   assert.equal(await p.locator('.mobile-actions').count(),0);await p.click('#communicationStart');assert.equal(await p.locator('.nav').isVisible(),false);
   await p.fill('#communicationOwn','只确认职责内的部分');await p.click('#practiceBack');assert.equal(await p.evaluate('page'),'communication');assert.ok(await p.locator('.nav').isVisible());
-  await p.click('[data-nav=settings]');await p.click('[data-nav=communication]');await p.click('#communicationStart');assert.equal(await p.inputValue('#communicationOwn'),'只确认职责内的部分');
-  await p.click('#communicationCommit');await p.click('#practiceBack');await p.reload();await p.click('[data-nav=communication]');assert.ok(await p.locator('.nav').isVisible());
+  await openTool(p,'[data-nav=settings]');await openTool(p,'[data-nav=communication]');await p.click('#communicationStart');assert.equal(await p.inputValue('#communicationOwn'),'只确认职责内的部分');
+  await p.click('#communicationCommit');await p.click('#practiceBack');await p.reload();await openTool(p,'[data-nav=communication]');assert.ok(await p.locator('.nav').isVisible());
   await p.click('#communicationStart');await p.fill('#communicationOwn','条件改变后重新确认安排');await p.click('#communicationCommit');assert.ok(await p.locator('.nav').isVisible());
   assert.equal(await p.locator('.mobile-actions').count(),0);await p.click('#communicationAgain');assert.equal(await p.locator('.nav').isVisible(),false);
   await p.click('#practiceBack');
@@ -340,7 +418,7 @@ async function main(){
   const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');
   assert.equal(await p.locator('#dailyPrinciple').count(),1);assert.equal(await p.locator('#dailyPrinciple details').getAttribute('open'),null);assert.ok(await p.locator('.nav').isVisible());
   await p.locator('#dailyPrinciple summary').click();assert.match(await p.locator('#dailyPrinciple').innerText(),/适用时/);assert.match(await p.locator('#dailyPrinciple').innerText(),/换个条件/);
-  const topic=await p.evaluate('dailyPrinciple().topic');await p.click('[data-nav=communication]');await p.locator('#dailyPrinciple [data-principle-lesson]').click();assert.equal(await p.inputValue('#communicationLesson'),topic);assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);
+  const topic=await p.evaluate('dailyPrinciple().topic');await openTool(p,'[data-nav=communication]');await p.locator('#dailyPrinciple [data-principle-lesson]').click();assert.equal(await p.inputValue('#communicationLesson'),topic);assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);
   await p.evaluate(()=>{dailyPrinciple().memory='<img src=x onerror=window.bad=true>';renderCommunication()});assert.equal(await p.locator('#dailyPrinciple img').count(),0);assert.equal(await p.evaluate('window.bad'),undefined);
   for(const size of [{width:320,height:568},{width:844,height:390}]){await p.setViewportSize(size);await p.addStyleTag({content:'body,button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
@@ -358,18 +436,18 @@ async function main(){
  await test('daily pair entry never replaces unfinished choices or changes course drafts',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{communicationLesson='choice';communicationProgress.choice={stage:1,answers:['原有第一轮','原有第二轮草稿'],variant:'promise'};setPage('quick');quickStart(['Q11','Q12'])});
   await p.click('[data-quick-choice="0"]');const state=await p.evaluate('JSON.stringify(quickState)'),draft=await p.evaluate('JSON.stringify(communicationProgress)');await p.click('#practiceBack');await p.click('[data-nav=home]');
-  assert.match(await p.locator('#homePrimary').textContent(),/继续上次练习/);await p.click('#homePrimary');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);assert.ok(await p.locator('#quickPrompt').isVisible());
+  assert.match(await p.locator('#homePrimary strong').textContent(),/继续上次练习/);await p.click('#homePrimary');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);assert.ok(await p.locator('#quickPrompt').isVisible());
   assert.deepEqual(await p.evaluate('quickState.selected'),[0]);assert.equal(await p.evaluate('JSON.stringify(communicationProgress)'),draft);await c.close();
  });
  await test('upgrade keeps an old course draft and 66-question round while exposing new optional lessons',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{sessionStorage.setItem(COMMUNICATION_KEY,JSON.stringify({selected:'observe',observe:{stage:1,answers:['旧版原话','旧版第二轮草稿'],variant:'urgent'}}));sessionStorage.setItem(QUICK_KEY,JSON.stringify({version:1,topic:'all',kind:'all',ids:['Q01','Q66'],step:0,selected:[1],answers:[]}));});
-  await p.reload();const before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=communication]');assert.equal(await p.inputValue('#communicationLesson'),'observe');await p.click('#communicationStart');assert.equal(await p.inputValue('#communicationOwn'),'旧版第二轮草稿');assert.equal(await p.evaluate('communicationProgress.observe.answers[0]'),'旧版原话');
-  await p.click('#practiceBack');await p.click('[data-nav=quick]');await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.ids'),['Q01','Q66']);assert.deepEqual(await p.evaluate('quickState.selected'),[1]);await p.click('#practiceBack');await p.click('#quickClearRound');
+  await p.reload();const before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=communication]');assert.equal(await p.inputValue('#communicationLesson'),'observe');await p.click('#communicationStart');assert.equal(await p.inputValue('#communicationOwn'),'旧版第二轮草稿');assert.equal(await p.evaluate('communicationProgress.observe.answers[0]'),'旧版原话');
+  await p.click('#practiceBack');await openTool(p,'[data-nav=quick]');await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.ids'),['Q01','Q66']);assert.deepEqual(await p.evaluate('quickState.selected'),[1]);await p.click('#practiceBack');await p.click('#quickClearRound');
   for(const topic of ['review','support','environment']){await p.selectOption('#quickTopic',topic);await p.click('#quickStart');assert.equal(await p.evaluate('quickState.ids.length'),6);assert.deepEqual((await p.evaluate('quickState.ids.map(id=>quickQuestion(id).kind)')).sort(),['boolean','boolean','multi','multi','single','single']);await p.click('#practiceBack');await p.click('#quickClearRound')}
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);await c.close();
  });
  await test('pace guide is optional, readable, escaped and introduces no timing or scoring fields',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.locator('#homeOther summary').click();await p.click('#paceHome');
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('#toolsToggle');await p.click('#paceHome');
   assert.equal(await p.evaluate('page'),'communication');assert.equal(await p.locator('#paceGuide').getAttribute('open'),'');assert.ok(await p.locator('.nav').isVisible());assert.equal(await p.locator('#communicationOwn').isVisible(),false);
   assert.equal(await p.locator('#paceGuide input, #paceGuide textarea, #paceGuide select').count(),0);assert.match(await p.locator('#paceGuide').innerText(),/没有固定停顿时长/);assert.match(await p.locator('#paceGuide').innerText(),/不等做完四步/);
   for(const viewport of [{width:320,height:568},{width:844,height:390}]){await p.setViewportSize(viewport);await p.addStyleTag({content:'body,button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
@@ -385,27 +463,27 @@ async function main(){
  });
  await test('pace entry protects unfinished old questions and related course drafts',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{communicationProgress.observe={stage:1,answers:['旧原话','旧第二轮草稿'],variant:'urgent'};communicationSave();setPage('quick');quickStart(['Q01','Q66'])});await p.click('[data-quick-choice="1"]');
-  const state=await p.evaluate('JSON.stringify(quickState)'),draft=await p.evaluate('JSON.stringify(communicationProgress.observe)');await p.click('#practiceBack');await p.click('[data-nav=home]');await p.locator('#homeOther summary').click();await p.click('#paceHome');assert.equal(await p.evaluate('JSON.stringify(communicationProgress.observe)'),draft);
-  assert.match(await p.locator('#paceGuide [data-principle-pair]').textContent(),/先继续/);await p.locator('#paceGuide [data-principle-pair]').click();assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
+  const state=await p.evaluate('JSON.stringify(quickState)'),draft=await p.evaluate('JSON.stringify(communicationProgress.observe)');await p.click('#practiceBack');await p.click('[data-nav=home]');await p.click('#toolsToggle');await p.click('#paceHome');assert.equal(await p.evaluate('JSON.stringify(communicationProgress.observe)'),draft);
+  assert.match(await p.locator('#paceGuide [data-principle-pair]').textContent(),/先继续/);await p.locator('#paceGuide [data-principle-pair]').click();assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);await p.reload();await openTool(p,'[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
  });
  await test('collaboration case compares authority conditions then preserves the first reply while changing the rule',async()=>{
-  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','clarify');assert.ok(await p.locator('.nav').isVisible());await p.locator('#lessonPair summary').click();await p.locator('#lessonPair [data-principle-pair]').click();
+  const {c,p}=await fresh(),before=await p.evaluate('localStorage.getItem(STORE)');await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','clarify');assert.ok(await p.locator('.nav').isVisible());await p.locator('#lessonPair summary').click();await p.locator('#lessonPair [data-principle-pair]').click();
   assert.deepEqual((await p.evaluate('quickState.ids')).sort(),['Q92','Q94']);for(let i=0;i<2;i++){const picks=await p.evaluate('quickQuestion(quickState.ids[quickState.step]).correct');for(const n of picks)await p.click(`[data-quick-choice="${n}"]`);await p.click('#quickSubmit');assert.equal(await p.locator('#principleComparison').count(),0);await p.click('#quickNext')}
   assert.match(await p.locator('#principleComparison').textContent(),/书面授权/);await p.locator('#principleComparison [data-principle-lesson]').click();assert.equal(await p.inputValue('#communicationLesson'),'clarify');await p.click('#communicationStart');await p.fill('#communicationOwn','我拿不准授权范围，先对一下依据，再商量谁跟进');await p.click('#communicationCommit');
   for(const variant of ['approval','delegated']){await p.selectOption('#communicationVariant',variant);await p.fill('#communicationOwn',variant==='approval'?'按这条规则需要先确认，我们商量谁联系':'授权已经覆盖，可以据此处理并讲清分工');await p.click('#communicationCommit');await p.locator('#communicationGuide summary').click();assert.equal(await p.locator('#communicationGuide h3').count(),6);assert.equal(await p.evaluate('communicationProgress.clarify.answers[0]'),'我拿不准授权范围，先对一下依据，再商量谁跟进');assert.ok(await p.locator('.nav').isVisible());await p.click('#communicationAgain')}
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
  });
  await test('collaboration entry protects pending choices and fits narrow enlarged and landscape reading',async()=>{
-  const {c,p}=await fresh();await p.evaluate(()=>{setPage('quick');quickStart(['Q01','Q66'])});await p.click('[data-quick-choice="1"]');const state=await p.evaluate('JSON.stringify(quickState)');await p.click('#practiceBack');await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','clarify');await p.locator('#lessonPair summary').click();
+  const {c,p}=await fresh();await p.evaluate(()=>{setPage('quick');quickStart(['Q01','Q66'])});await p.click('[data-quick-choice="1"]');const state=await p.evaluate('JSON.stringify(quickState)');await p.click('#practiceBack');await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','clarify');await p.locator('#lessonPair summary').click();
   for(const viewport of [{width:320,height:568},{width:844,height:390}]){await p.setViewportSize(viewport);await p.addStyleTag({content:'body,button{font-size:20px}'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
   await p.screenshot({path:path.join(outDir,'collaboration-landscape.png')});assert.match(await p.locator('#lessonPair [data-principle-pair]').textContent(),/先继续/);await p.locator('#lessonPair [data-principle-pair]').click();assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await p.click('#quickResume');assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
-  await p.reload();await p.click('[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
+  await p.reload();await openTool(p,'[data-nav=quick]');await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),state);await c.close();
  });
  await test('coordination handoff pair leads to independent replies and shows when to reopen a completed handoff',async()=>{
   const {c,p}=await fresh({viewport:{width:320,height:568}});
   const before=await p.evaluate('localStorage.getItem(STORE)');
   await p.addStyleTag({content:'body,button{font-size:20px}'});
-  await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
+  await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
   await p.locator('#lessonPair summary').click();await p.locator('#lessonPair [data-principle-pair]').click();
   assert.deepEqual((await p.evaluate('quickState.ids')).sort(),['Q97','Q98']);
   for(let i=0;i<2;i++){
@@ -443,24 +521,24 @@ async function main(){
  });
  await test('coordination handoff entry preserves unfinished choices and the source lesson draft',async()=>{
   const {c,p}=await fresh();
-  await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
+  await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
   await p.click('#communicationStart');await p.fill('#communicationOwn','已有的协调课草稿');await p.click('#practiceBack');
-  await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q01','Q66']));
+  await openTool(p,'[data-nav=quick]');await p.evaluate(()=>quickStart(['Q01','Q66']));
   await p.click('[data-quick-choice="1"]');const pending=await p.evaluate('JSON.stringify(quickState)');await p.click('#practiceBack');
-  await p.click('[data-nav=communication]');await p.locator('#lessonPair summary').click();
+  await openTool(p,'[data-nav=communication]');await p.locator('#lessonPair summary').click();
   await p.locator('#lessonPair [data-principle-lesson]').click();assert.equal(await p.inputValue('#communicationLesson'),'delivery');
   await p.locator('#lessonPair summary').click();await p.locator('#lessonPair').getByRole('button',{name:'先继续上次刷题',exact:true}).click();
   await p.click('#quickResume');assert.equal(await p.evaluate('JSON.stringify(quickState)'),pending);await p.click('#practiceBack');
-  await p.reload();await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
+  await p.reload();await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','coordinate');
   await p.click('#communicationStart');assert.equal(await p.inputValue('#communicationOwn'),'已有的协调课草稿');await c.close();
  });
  await test('handoff links to risk isolation, preserves an unfinished round, and supports both changed conditions',async()=>{
   const {c,p}=await fresh({viewport:{width:320,height:568}});
   const before=await p.evaluate('localStorage.getItem(STORE)');
   await p.addStyleTag({content:'body,button{font-size:20px}'});
-  await p.click('[data-nav=quick]');await p.evaluate(()=>quickStart(['Q97']));
+  await openTool(p,'[data-nav=quick]');await p.evaluate(()=>quickStart(['Q97']));
   await p.click('[data-quick-choice="1"]');await p.click('#practiceBack');
-  await p.click('[data-nav=communication]');await p.selectOption('#communicationLesson','delivery');
+  await openTool(p,'[data-nav=communication]');await p.selectOption('#communicationLesson','delivery');
   const entry=p.locator('#relatedLessonPair');
   await entry.locator('summary').click();
   assert.ok(await p.locator('#lessonPair summary').isVisible());
@@ -469,7 +547,7 @@ async function main(){
   assert.deepEqual(await p.evaluate('quickState.ids'),['Q97']);
   assert.deepEqual(await p.evaluate('quickState.selected'),[1]);
   await p.click('#quickSubmit');await p.click('#quickNext');
-  await p.click('[data-nav=communication]');await entry.locator('summary').click();
+  await openTool(p,'[data-nav=communication]');await entry.locator('summary').click();
   await entry.locator('[data-principle-pair]').click();
   assert.deepEqual((await p.evaluate('quickState.ids')).sort(),['Q103','Q104']);
   for(let i=0;i<2;i++){
@@ -503,7 +581,7 @@ async function main(){
  await test('care library, paired workplace exercises and boundaries preserve training bytes',async()=>{
   const {c,p}=await fresh({viewport:{width:320,height:568},colorScheme:'dark'});
   const before=await p.evaluate('localStorage.getItem(STORE)');
-  await p.click('[data-care=library]');await p.fill('#careSearch','被领导临时叫去');
+  await openTool(p,'[data-launch=library]');await p.fill('#careSearch','被领导临时叫去');
   await p.click('#careResults [data-care=lesson-8-0]');
   await p.fill('#careFirst','合成第一轮');await p.click('summary:has-text("换个条件")');
   await p.fill('#careSecond','合成第二轮');await p.click('summary:has-text("对照两种做法")');
@@ -525,10 +603,10 @@ async function main(){
  });
  await test('care journal is optional, local only, editable and safe for stale or damaged storage',async()=>{
   const {c,p}=await fresh();const before=await p.evaluate('localStorage.getItem(STORE)');
-  await p.click('[data-care=journal]');await p.selectOption('#careDim2','4');await p.click('#careSave');
+  await openTool(p,'[data-launch=journal]');await p.selectOption('#careDim2','4');await p.click('#careSave');
   assert.equal(await p.locator('meter').getAttribute('value'),'4');
   assert.equal(await p.evaluate('localStorage.getItem(STORE)'),before);
-  await p.reload();await p.click('[data-care=journal]');assert.equal(await p.inputValue('#careDim2'),'4');
+  await p.reload();await openTool(p,'[data-launch=journal]');assert.equal(await p.inputValue('#careDim2'),'4');
   await p.selectOption('#careDim2','3');await p.click('#careSave');assert.equal(await p.locator('meter').count(),1);
   await p.click('#careHistory summary');await p.click('[data-erase]');assert.equal(await p.evaluate('localStorage.getItem(CARE_KEY)'),null);
   await p.selectOption('#careDim2','2');await p.evaluate(()=>localStorage.setItem(CARE_KEY,'bad'));await p.click('#careSave');
@@ -545,7 +623,7 @@ async function main(){
    collect=async(c,m,messages)=>{window.calls.push(messages);return window.output};
    window.output='tired';
   });
-  await p.click('[data-care=talk]');await p.fill('#careText','合成文字 <img onerror=bad()>');
+  await openTool(p,'[data-launch=talk]');await p.fill('#careText','合成文字 <img onerror=bad()>');
   await p.click('#careLocal');assert.equal(await p.evaluate('calls.length'),0);
   await p.click('#careAI summary');assert.ok(await p.isDisabled('#careSend'));
   await p.check('#careConsent');await p.selectOption('#careMode','1');assert.ok(await p.isDisabled('#careSend'));
@@ -565,7 +643,7 @@ async function main(){
   await c.close();
  });
  await test('care delayed model cannot send after leaving while waiting for the SDK, help remains available offline',async()=>{
-  const {c,p}=await fresh();await p.click('[data-care=talk]');
+  const {c,p}=await fresh();await openTool(p,'[data-launch=talk]');
   await p.evaluate(()=>{window.sent=false;loadCloudSdk=()=>new Promise(resolve=>window.resumeSDK=()=>resolve({llm:{models:{list:async()=>[{id:'fixture'}]}}}));collect=async()=>{window.sent=true;return 'neutral'}});
   await p.fill('#careText','想安静一会儿');await p.click('#careAI summary');await p.check('#careConsent');await p.click('#careSend');
   await p.click('.hero [data-care=rest]');await p.evaluate(()=>window.resumeSDK());assert.equal(await p.evaluate('window.sent'),false);
@@ -573,7 +651,7 @@ async function main(){
   assert.match(await p.innerText('#root'),/急诊/);await c.close();
  });
  await test('care gives each need an exit and guides one finite review without keeping a private draft',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=care]');
+  const {c,p}=await fresh();await openTool(p,'[data-nav=care]');
   assert.equal(await p.locator('.care-welcome > .care-links button').count(),7);
   await p.click('[data-care=low]');await p.click('[data-care=low-act]');await p.click('[data-care=energy]');
   await p.click('[data-care=energy-0]');await p.click('[data-care=done]');await p.click('#root [data-care=start]');
@@ -585,7 +663,7 @@ async function main(){
   await c.close();
  });
  await test('a persisted first-step answer resumes with a usable confirmation button',async()=>{
-  const {c,p}=await fresh();await p.click('#daily');await p.fill('#reply','这段原话可以继续使用');await p.reload();
+  const {c,p}=await fresh();await openTool(p,'#daily');await p.fill('#reply','这段原话可以继续使用');await p.reload();
   await p.click('#practiceResume button');assert.equal(await p.inputValue('#reply'),'这段原话可以继续使用');
   assert.ok(await p.locator('#commitSingle').isEnabled());await p.click('#commitSingle');assert.ok(await p.locator('[data-choice=skip]').isVisible());await c.close();
  });
@@ -636,7 +714,7 @@ async function main(){
   assert.match(outcomes.conflict,/内容不同/);assert.equal(outcomes.kept,'未同步的本机更新');await c.close();
  });
  await test('local reset cancels automatic uploads and keeps the cloud snapshot available for explicit recovery',async()=>{
-  const {c,p}=await fresh();await p.click('[data-nav=settings]');await mockedSync(p);
+  const {c,p}=await fresh();await openTool(p,'[data-nav=settings]');await mockedSync(p);
   await p.evaluate(async()=>{data.writes={keep:'云端应保留'};save();window.remoteFixture=JSON.parse(JSON.stringify(data));await cloudBase(window.remoteFixture,'fixture-user');cloudMeta.auto=true;window.uploads=0;cloudClient={};cloudPull=async()=>({payload:window.remoteFixture,revision:window.remoteFixture.revision});cloudPush=async()=>{window.uploads++;return {status:'uploaded'}};cloudScheduleSync();renderCloudPanel()});
   await p.click('#reset');assert.equal(await p.evaluate('cloudMeta.enabled'),false);assert.equal(await p.locator('#cloudAuto').isChecked(),false);
   await p.evaluate(async()=>{await restoreCloudSession();await cloudSync(true)});
@@ -644,13 +722,13 @@ async function main(){
   await p.click('#cloudPullNow');await p.waitForFunction("data.writes.keep==='云端应保留'");assert.ok(await p.locator('#exportRemoteSnapshot').isVisible());await c.close();
  });
  await test('primary practice action ignores right clicks and still handles a normal activation',async()=>{
-  const {c,p}=await fresh({isMobile:false,hasTouch:false,viewport:{width:950,height:850}});await p.click('#daily');await p.fill('#reply','先核对事实');
+  const {c,p}=await fresh({isMobile:false,hasTouch:false,viewport:{width:950,height:850}});await openTool(p,'#daily');await p.fill('#reply','先核对事实');
   await p.click('#commitSingle',{button:'right'});assert.equal(await p.evaluate('phase'),'own');await p.click('#commitSingle');assert.equal(await p.evaluate('phase'),'pick');await c.close();
  });
  await test('home starts a two-question session and the compact feedback leads to one action and a clear finish',async()=>{
   const {c,p}=await fresh({viewport:{width:320,height:568}});await p.addStyleTag({content:'body,button{font-size:20px}'});
-  const home=p.locator('#homePrimary');assert.equal(await home.textContent(),'先练两题');
-  const bounds=await home.boundingBox();assert.ok(bounds.y+bounds.height<=568);assert.ok(await p.locator('#mainNavigation [data-nav=bank]').isVisible());
+  const home=p.locator('#homePrimary');assert.equal(await home.locator('strong').textContent(),'先练两题');
+  const bounds=await home.boundingBox();assert.ok(bounds.y+bounds.height<=568);assert.equal(await p.locator('#mainNavigation [data-nav=bank]').isVisible(),false);await p.click('#toolsToggle');assert.ok(await p.locator('[data-nav=bank]').isVisible());await p.click('#toolsToggle');
   await p.screenshot({path:path.join(outDir,'home-first-use-320.png')});
   const expected=await p.evaluate('dailyPrinciple().pair.slice().sort()');await home.click();assert.deepEqual((await p.evaluate('quickState.ids')).sort(),expected);
   assert.equal(await p.locator('#homeSpotlight').isVisible(),false);assert.equal(await p.locator('#quickFeedback').count(),0);
@@ -663,7 +741,7 @@ async function main(){
    await p.click('#quickNext');
   }
   assert.ok(await p.locator('#quickFinish').isVisible());assert.match(await p.locator('.quick-panel .learning-keynote').innerText(),/下次可以试一步/);assert.ok(await p.locator('#principleComparison').isVisible());
-  await p.click('#quickFinish');assert.equal(await p.evaluate('page'),'home');assert.equal(await home.textContent(),'回看今天两题');await home.click();assert.ok(await p.locator('#quickOutcome').isVisible());assert.equal(await p.evaluate('quickState.answers.length'),2);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
+  await p.click('#quickFinish');assert.equal(await p.evaluate('page'),'home');assert.equal(await home.locator('strong').textContent(),'回看今天两题');await home.click();assert.ok(await p.locator('#quickOutcome').isVisible());assert.equal(await p.evaluate('quickState.answers.length'),2);assert.equal(await p.evaluate('data.history.length'),0);await c.close();
  });
  await test('home lists coexisting drafts and resumes the selected course at its saved stage',async()=>{
   const {c,p}=await fresh();await p.evaluate(()=>{start('single',['RA-001']);textDraft='卡片草稿';practiceRemember();startDialogue('DL-01');dialogueState.draft='多轮草稿';dialogueSave();setPage('coach');coachBegin('book','独立练习草稿',null);communicationProgress.clarify={stage:1,answers:['已保留的第一句','第二轮原话'],variant:'delegated'};communicationLesson='clarify';communicationSave();setPage('quick');quickStart(['Q01','Q66']);setPage('home')});
@@ -677,7 +755,7 @@ async function main(){
   const {c,p}=await fresh({serviceWorkers:'allow'});
   try{
    await p.evaluate(async()=>{await navigator.serviceWorker.ready});await p.reload();await p.waitForFunction('!!navigator.serviceWorker.controller');
-   navigationStatus=503;await p.reload();assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'1.0.0');
+   navigationStatus=503;await p.reload();await p.click('#toolsToggle');assert.ok(await p.locator('#daily').isVisible());assert.equal(await p.evaluate('APP_VERSION'),'1.5.0');
    navigationStatus=403;const response=await p.reload();assert.equal(response.status(),403);assert.equal(await p.locator('#daily').count(),0);
   }finally{navigationStatus=200;await c.close()}
  });
@@ -692,7 +770,7 @@ async function main(){
   assert.equal(server.listening,false);
   await p.reload({waitUntil:'commit'});
   await p.waitForFunction(()=>typeof APP_VERSION!=='undefined'&&!!document.querySelector('#daily')&&window.beforeOfflineReload===undefined);
-  assert.equal(await p.evaluate('APP_VERSION'),'1.0.0');
+  assert.equal(await p.evaluate('APP_VERSION'),'1.5.0');
   assert.equal(await p.locator('#daily').count(),1);
   assert.ok(await p.evaluate("caches.has('unrelated-fixture-cache')"));
   await c.close();

@@ -32,7 +32,7 @@ function bindDailyPrinciple(){
  });
  root.querySelectorAll('[data-principle-lesson]').forEach(button=>button.onclick=()=>{
   if(!COMMUNICATION_LESSONS.some(l=>l.id===button.dataset.principleLesson))return;
-  communicationLesson=button.dataset.principleLesson;communicationSave();setPage('communication');
+  openRelatedLesson(button.dataset.principleLesson);
  });
 }
 function renderPrincipleComparison(p){
@@ -53,7 +53,7 @@ function renderPaceGuide(topic){
 }
 function openPaceGuide(topic='observe'){
  if(!PACE_GUIDES.some(p=>p.topic===topic))return;
- communicationLesson=topic;communicationSave();setPage('communication');
+ openRelatedLesson(topic);
  const guide=document.getElementById('paceGuide');if(guide){guide.open=true;requestAnimationFrame(()=>guide.scrollIntoView({block:'start'}))}
 }
 

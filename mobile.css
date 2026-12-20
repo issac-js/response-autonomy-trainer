@@ -124,3 +124,48 @@ header.hero{display:flex;align-items:center;justify-content:space-between;gap:12
 
 /* Keep the text confirmation clear of Safari’s keyboard accessory bar. */
 @media(max-width:610px){body.in-practice #reply{display:block;margin-bottom:0}}
+
+/* Task-based navigation */
+body.at-home .hero [data-care=rest],body.at-home .nav [data-nav=home]{display:none}
+body.at-home .hero p{display:block;margin:2px 0 0}
+body.at-home .hero{padding:18px 22px}
+#homeSpotlight{background:transparent;border:0;box-shadow:none;padding:0;margin:18px 0 0}
+#homeSpotlight h2{margin:0 0 14px 4px;font-size:1.25rem}
+.path-row{width:100%;display:flex;align-items:center;text-align:left;gap:15px;min-width:0;padding:17px 19px;border-radius:17px;margin:10px 0;line-height:1.45;color:inherit;background:var(--surface);border:1px solid var(--border);box-shadow:0 3px 12px #21183b05;overflow-wrap:anywhere}
+.path-row:hover{border-color:var(--path-color)}
+.path-row svg{flex-shrink:0;border-radius:15px;padding:9px;background:var(--path-tint);stroke:var(--path-color);fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
+.path-rest{--path-color:#246450;--path-tint:#e5f4eb}
+.path-practice{--path-color:#593498;--path-tint:#ede6ff}
+.path-history{--path-color:#804714;--path-tint:#ffeedb}
+.path-row strong{display:block;font-size:1.1rem}
+.path-row small{display:block;margin-top:4px;font-size:.88rem;color:var(--muted)}
+.path-row:after{content:'';margin-left:auto;width:8px;height:8px;border-style:solid;border-width:2px 2px 0 0;transform:rotate(45deg);flex:none;color:var(--muted)}
+#mainNavigation{justify-content:center;margin:10px 0}
+#toolsToggle{background:transparent;border-color:transparent;color:inherit}
+#toolsToggle:after{content:' ▾'}
+#toolsToggle[aria-expanded=true]:after{content:' ▴'}
+#toolList{width:100%;border-radius:17px;border:1px solid var(--border);background:var(--surface);padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
+#toolList b{display:block;margin-bottom:6px}
+#toolList button{padding:8px 11px;border:1px solid var(--border);border-radius:10px;min-height:44px;background:var(--surface);color:inherit;margin:3px 0}
+#toolList button:hover,#toolList button.active{background:var(--pale);color:var(--purple)}
+#toolList button.active{border-color:currentColor}
+#practiceBar{flex-wrap:wrap;gap:5px}
+#practiceBar button{font-size:.88rem;padding:7px 9px}
+#practiceStep{flex:1;min-width:82px}
+.growth-fact{background:var(--pale);padding:14px 16px;border-radius:14px;overflow-wrap:anywhere}
+.growth-fact p{margin:4px 0}
+.coach-pending,.plan-options,.observation-options{margin:12px 0;overflow-wrap:anywhere}
+.coach-pending summary,.plan-options summary,.observation-options summary{cursor:pointer;padding:10px 0;min-height:44px}
+#dailyPrinciple{margin-top:10px}
+@media(max-width:540px){
+ .path-row{padding:13px;gap:12px}
+ .path-row small{font-size:.85rem}
+ body.at-home .hero{padding:14px 16px}
+ #homeSpotlight h2{margin-bottom:10px}
+ #mainNavigation{margin:6px 0}
+}
+@media(prefers-color-scheme:dark){
+ .path-rest{--path-color:#afe6d1;--path-tint:#1c3e37}
+ .path-practice{--path-color:#ddcdff;--path-tint:#43345e}
+ .path-history{--path-color:#ffdbb7;--path-tint:#483629}
+}

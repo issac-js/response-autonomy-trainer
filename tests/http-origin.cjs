@@ -6,6 +6,10 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'));
 const result={tests:[],errors:[],externalRequests:[]};
+async function openTool(p,selector){
+ await p.click('#toolsToggle');
+ await p.click('#toolList '+selector);
+}
 async function main(){
  const server=http.createServer((req,res)=>{
   if(req.url==='/'||req.url==='/index.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','content-length':html.length});res.end(html)}
@@ -25,14 +29,14 @@ async function main(){
  const p=await fresh();
 
  await test('http origin serves the self-contained app with both storages available',async()=>{
-  assert.match(await p.title(),/v1\.0\.0/);
-  assert.equal(await p.evaluate('APP_VERSION'),'1.0.0');
+  assert.match(await p.title(),/v1\.5\.0/);
+  assert.equal(await p.evaluate('APP_VERSION'),'1.5.0');
   assert.equal(await p.evaluate("(()=>{try{localStorage.setItem('__probe','1');sessionStorage.setItem('__probe','1');localStorage.removeItem('__probe');sessionStorage.removeItem('__probe');return true}catch(e){return false}})()"),true);
   assert.equal(await p.evaluate('typeof crypto.randomUUID'),'function');
  });
 
  await test('recall, FSRS and the daily counter persist across an http reload',async()=>{
-  await p.click('#daily');
+  await openTool(p,'#daily');
   await p.fill('#reply','合成 HTTP 单轮回答');await p.click('#commitSingle');
   await p.click('[data-choice=other]');await p.locator('.optional-review > summary').click();await p.fill('#reflection','合成复盘');await p.click('[data-rate=good]');
   const due=await p.evaluate("data.cards['RA-001'].fsrs.due");
@@ -43,7 +47,7 @@ async function main(){
  });
 
  await test('coach simulation, real plan and observation survive an http reload',async()=>{
-  await p.click('[data-nav=coach]');await p.click('[data-coach-tab=practice]');
+  await openTool(p,'[data-nav=coach]');await p.click('[data-coach-tab=practice]');
   await p.fill('#coachPrediction','合成 HTTP 预测');await p.click('#coachStart');
   for(let i=0;i<3;i++){
    await p.fill('#coachOwn','合成 HTTP 第'+(i+1)+'轮原话');
@@ -55,7 +59,7 @@ async function main(){
   await p.click('#coachFinish');
   assert.equal(await p.evaluate('data.coach.runs.length'),1);
   await p.click('[data-coach-tab=real]');
-  await p.fill('#realContext','合成 HTTP 情境');await p.fill('#realPrediction','合成 HTTP 担心');await p.fill('#realAction','合成 HTTP 动作');
+  await p.fill('#realContext','合成 HTTP 情境');if(!await p.isVisible('#realPrediction'))await p.click('.plan-options summary');await p.fill('#realPrediction','合成 HTTP 担心');await p.fill('#realAction','合成 HTTP 动作');
   await p.click('#realPlan');
   await p.reload();
   assert.equal(await p.evaluate('data.coach.runs.length'),1);
@@ -63,9 +67,9 @@ async function main(){
  });
 
  await test('unsaved form protection works under http (sessionStorage per origin)',async()=>{
-  await p.click('[data-nav=coach]');await p.click('[data-coach-tab=real]');
+  await openTool(p,'[data-nav=coach]');await p.click('[data-coach-tab=real]');
   await p.fill('#realContext','HTTP 未保存文本');
-  await p.reload();await p.click('[data-nav=coach]');await p.click('[data-coach-tab=real]');
+  await p.reload();await openTool(p,'[data-nav=coach]');await p.click('[data-coach-tab=real]');
   assert.equal(await p.locator('#realContext').inputValue(),'HTTP 未保存文本');
   assert.equal(await p.evaluate('data.coach.experiments.length'),1);
   assert.equal(await p.locator('#unsavedNotice').isVisible(),true);
@@ -76,7 +80,7 @@ async function main(){
  await test('export and import round-trip under http',async()=>{
   const expected=await p.evaluate('JSON.stringify({cards:data.cards,history:data.history,coach:data.coach})');
   await p.evaluate("data.settings.newPerDay=8;save()");
-  const dl=p.waitForEvent('download');await p.click('[data-nav=settings]');await p.click('#export');
+  const dl=p.waitForEvent('download');await openTool(p,'[data-nav=settings]');await p.click('#export');
   const tmp=path.join(root,'tests/.http-roundtrip.json');await (await dl).saveAs(tmp);
   const obj=JSON.parse(fs.readFileSync(tmp,'utf8'));
   await p.locator('#importFile').setInputFiles(tmp);

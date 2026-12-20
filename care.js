@@ -9,7 +9,7 @@ function careLinks(items){
 }
 function careWelcome(){
  return `<section class="panel care care-welcome"><div class="care-kicker">给自己一点时间</div><h2>此刻，你想从哪里开始？</h2>
- ${careLinks(careChoices)}<div class="care-extra">${careLinks([['rest','先歇一会儿'],['journal','生活观察'],['chapter-8','职场练习'],['boundary','双向边界'],['kind','对自己温柔一点'],['support','找人帮忙']])}</div></section>`;
+ ${careLinks(careChoices)}<div class="care-extra">${careLinks([['rest','先歇一会儿'],['journal','生活观察'],['chapter-8','职场练习'],['boundary','双向边界'],['support','找人帮忙']])}</div></section>`;
 }
 const careNeeds={
  anxious:['心里悬着，很难受吧。可以先把注意力放回脚下，感觉地面托着你。','不确定时，大脑容易把一种可能当成已经发生的事。','只确认一个影响下一步的事实。其他问题可以等一等。','3','lesson-8-0'],
@@ -33,14 +33,14 @@ function renderCare(route='start'){
  const [view,a,b]=route.split('-');
  let html='';
  if(view==='start'){
-  html=careWelcome()+carePanel('按自己的步子来',careLinks([['energy','按精力选行动'],['kind','换一句温柔的话'],['review','只复盘一轮'],['chapter-7','练习与人靠近'],['check','看看是否有帮助']]));
+  html=careWelcome()+`<details class="panel care"><summary>更多自助练习</summary>${careLinks([['energy','按精力选行动'],['kind','换一句温柔的话'],['review','只复盘一轮'],['chapter-7','练习与人靠近'],['check','看看是否有帮助']])}</details>`;
  }else if(careNeeds[view]){
   const [warm,reason,action,unit,next]=careNeeds[view];
   html=carePanel(careChoices.find(([id])=>id===view)[1],`<p class="care-warm">${warm}</p>
    <p>现在更想要什么？</p>${careLinks([['rest','先安定一下'],[view+'-why','我想理解'],[view+'-act','试一小步'],['talk','只想说说']])}
    ${a==='why'?'<p>'+reason+'</p>'+careLinks([['chapter-'+unit,'再了解一点']]):a==='act'?'<p>'+action+'</p>'+careLinks([[next,'试试看']]):''}`);
  }else if(view==='rest'){
-  html=carePanel('现在，可以什么都不完成',`<p class="care-warm">把身体交给椅背，或者看看周围，找到一件让你觉得熟悉的东西。呼吸顺其自然就好。</p><p>如果不舒服，随时停下。你也可以关掉屏幕，喝口水，或者请一个信任的人陪你待一会儿。</p>${careLinks([['done','就到这里'],['support','想找个人陪']])}`);
+  html=carePanel('现在，可以什么都不完成',`<p class="care-warm">把身体交给椅背，或者看看周围，找到一件让你觉得熟悉的东西。呼吸顺其自然就好。</p><p>如果不舒服，随时停下。你也可以关掉屏幕，喝口水，或者请一个信任的人陪你待一会儿。</p>${careLinks([['done','就到这里'],['talk','想说说心里话'],['support','想找个人陪']])}`);
  }else if(view==='energy'){
   const options=[['只够照顾自己','把水放在手边，喝一口，或者换一个舒服的姿势。'],['能动一小会儿','走到窗边看看天，或给一个安心的人发个问候。'],['想多试一点','挑一件以前喜欢的活动，只留五分钟。时间到了自行决定要不要继续。']];
   html=carePanel('现在有多少力气？',careLinks(options.map(([name],i)=>['energy-'+i,name]))+(options[a]?`<p class="care-warm">${options[a][1]}</p><p>不用等心情变好，也不需要勉强。如果愿意，做完留意一下身体和心情。</p>${careLinks([['done','有点帮助'],['rest','没变化或更累了'],['support','需要帮忙']])}`:'<p>没有合适的选项，也可以休息。</p>'));
@@ -70,7 +70,7 @@ function renderCare(route='start'){
 }
 function careGo(route){
  if(route==='home'){setPage('home');return}
- if(route.startsWith('train-')){communicationLesson=route.slice(6);setPage('communication');document.getElementById('communicationLesson')?.focus();return}
+ if(route.startsWith('train-'))return openRelatedLesson(route.slice(6));
  if(page!=='care')setPage('care');
  if(page!=='care')return;
  renderCare(route);
@@ -107,11 +107,11 @@ function careStudy(view,i,j){
  }
  const refs=`<details><summary>延伸阅读与内容说明</summary><p>2026 年 12 月编写 · 待专业复核。以下为本章参考方向，不代表逐句背书。外部网站需联网。</p>${chapter.sources.map(id=>CARE_SOURCES[id]).map(([title,url])=>`<p><a target="_blank" rel="noreferrer noopener" href="${safe(url)}">${safe(title)} ↗</a></p>`).join('')}</details>`;
  if(!chapter.lessons[j]){
-  return carePanel(chapter.title,`${i===9?careLinks([["boundary","双向边界 · 换位练习"]]):""}<div class="care-shelf">${careLinks(chapter.lessons.map(([title],k)=>['lesson-'+i+'-'+k,(k+1)+'　'+title]))}</div>${refs}${careLinks([['library','全部领域']])}`);
+  return carePanel(chapter.title,`${renderChapterCase(i)}${i===9?careLinks([["boundary","双向边界 · 换位练习"]]):""}<div class="care-shelf">${careLinks(chapter.lessons.map(([title],k)=>['lesson-'+i+'-'+k,(k+1)+'　'+title]))}</div>${refs}${careLinks([['library','全部领域']])}`);
  }
  const [title,idea,tryIt]=chapter.lessons[j];
  const work=i===8?careWork[j]:null;
- const id=work?work[3]:['observe','agency','focus','silence','support','listen','coordinate','appreciate','','risk','choice','support'][i];
+ const id=work?work[3]:careApplications[i][j];
  const lesson=COMMUNICATION_LESSONS.find(x=>x.id===id);
  const next=j+1<chapter.lessons.length?[[`lesson-${i}-${j+1}`,'再读一节']]:[];
  return carePanel(title,`<p class="care-kicker">${safe(chapter.title)} · ${j+1} / ${chapter.lessons.length}</p><p>${safe(idea)}</p>
@@ -119,7 +119,7 @@ function careStudy(view,i,j){
  <details><summary>对照两种做法</summary><p>原情境 · ${safe(tryIt)}</p><p>条件变化后 · ${safe(work[2])}</p><p>你的话里，哪一点需要跟着事实改变？能守住职责，也能照顾自己的余力吗？</p></details></details>`:
  `<div class="care-warm"><strong>愿意的话，试一小步</strong><p>${safe(tryIt)}</p></div><details><summary>回想与应用</summary><p>合上这一页，你会怎么用自己的话讲给朋友听？下次遇到类似情境，留意一下哪一步真的有帮助。</p></details>`}
  ${refs}${careLinks([['chapter-'+i,'返回本章'],...next,['library','回到书架']])}
- <details><summary>相关沟通练习</summary><p>进入训练区会清空这里的输入。训练区有自己的草稿和保存规则，请用虚构内容练习。</p>${careLinks([['train-'+id,lesson.title]])}</details>`);
+ ${lesson?`<details><summary>相关沟通练习 · ${safe(lesson.title)}</summary><p>进入训练区会清空这里的输入。训练区有自己的草稿和保存规则，请用虚构内容练习。</p>${careLinks([['train-'+id,'练一句回应']])}</details>`:careLinks([[id==='help'?'support':id,careActivityNames[id]]])}`);
 }
 function bindCareSearch(){
  const box=document.getElementById('careSearch'),results=document.getElementById('careResults');
@@ -242,6 +242,7 @@ function careSignal(value){
 }
 function bindCareTalk(){
  const get=id=>document.getElementById('care'+id);
+ get('Mode').value=readPreferences().mode;
  const field=get('Text'),mode=get('Mode'),reply=get('Reply'),consent=get('Consent'),send=get('Send');
  let ticket=0;
  function reset(){
