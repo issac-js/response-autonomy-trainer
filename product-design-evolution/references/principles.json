@@ -1,0 +1,220 @@
+[
+  {
+    "id": "P01",
+    "tags": [
+      "product",
+      "content",
+      "learning"
+    ],
+    "scope": "global",
+    "problem": "完成后仍说不清有什么用",
+    "prevention": "用日常问题开场，写出可见结果",
+    "verify": "让首次使用者自己说明下一步和预期收获",
+    "exception": "紧急流程先给立即可做的安全行动"
+  },
+  {
+    "id": "P02",
+    "tags": [
+      "content",
+      "learning"
+    ],
+    "scope": "learning",
+    "problem": "只有定义和建议，缺少因果",
+    "prevention": "用完整事例展示触发、理解、行动和后果",
+    "verify": "让读者换个情境解释为什么",
+    "exception": "速查表允许直接给出结论"
+  },
+  {
+    "id": "P03",
+    "tags": [
+      "learning"
+    ],
+    "scope": "learning",
+    "problem": "靠措辞和位置就能猜答案",
+    "prevention": "选择应有真实取舍，说明条件变化后的判断",
+    "verify": "遮掉选项提示，比较两个选择及其理由",
+    "exception": "安全禁令保留清楚的禁止性措辞"
+  },
+  {
+    "id": "P04",
+    "tags": [
+      "ux",
+      "product"
+    ],
+    "scope": "global",
+    "problem": "输入完找不到下一步或反馈",
+    "prevention": "明确用途与保存范围，提供提交结果、修订和再次提交",
+    "verify": "操作空填、填写、提交、修改、重试，旧结果失效",
+    "exception": "自动保存应有状态提示，无需额外按钮"
+  },
+  {
+    "id": "P05",
+    "tags": [
+      "product",
+      "ux",
+      "data"
+    ],
+    "scope": "global",
+    "problem": "条件变化却沿用旧结论",
+    "prevention": "找出真正改变决策的信息，说明适用范围",
+    "verify": "保持输入相同，只改变一项关键条件，检查结果依据",
+    "exception": "无关变化不应改变结果"
+  },
+  {
+    "id": "P06",
+    "tags": [
+      "ux",
+      "product",
+      "mobile"
+    ],
+    "scope": "global",
+    "problem": "入口堆叠掩盖主要任务",
+    "prevention": "按意图分组，突出主要行动和继续入口",
+    "verify": "首次使用和有草稿的用户都能继续任务",
+    "exception": "安全出口始终易达"
+  },
+  {
+    "id": "P07",
+    "tags": [
+      "data",
+      "ux"
+    ],
+    "scope": "global",
+    "problem": "不同表单衔接时覆盖草稿或混淆字段",
+    "prevention": "拆分含义不同的字段，显式带入，优先保护已有内容",
+    "verify": "用合成草稿跨页、修改、返回、刷新，核对每个字段",
+    "exception": "用户明确选择替换时按约定处理"
+  },
+  {
+    "id": "P08",
+    "tags": [
+      "ai",
+      "data"
+    ],
+    "scope": "ai",
+    "problem": "能返回内容就被当作真正回答问题",
+    "prevention": "按能力分别验收，对照发送范围、实际请求和回答质量",
+    "verify": "比较固定选项、自由解释和追问，改写后检查授权状态",
+    "exception": "纯离线功能检查零外发"
+  },
+  {
+    "id": "P09",
+    "tags": [
+      "data",
+      "safety",
+      "engineering"
+    ],
+    "scope": "global",
+    "problem": "换账号后手动操作绕过归属检查",
+    "prevention": "自动和手动路径都核实数据归属和权限",
+    "verify": "隔离两个合成主体，验证跨主体读写和迟到结果",
+    "exception": "明确授权的共享资源按权限策略处理"
+  },
+  {
+    "id": "P10",
+    "tags": [
+      "mobile",
+      "ux"
+    ],
+    "scope": "global",
+    "problem": "软键盘弹出后首次点击未提交",
+    "prevention": "把关键操作放到可见区域并处理焦点变化",
+    "verify": "窄屏输入后首次点击，确认恰好执行一次，标记真机结果",
+    "exception": "无移动端界面时不适用"
+  },
+  {
+    "id": "P11",
+    "tags": [
+      "release",
+      "engineering"
+    ],
+    "scope": "global",
+    "problem": "交付物缺失或签出后校验失败",
+    "prevention": "固定版本和字节规则，从空目录重新取包并校验",
+    "verify": "独立验证清单、换行、构建、升级与回退",
+    "exception": "只交付分析报告时核对报告可访问即可"
+  },
+  {
+    "id": "P12",
+    "tags": [
+      "safety"
+    ],
+    "scope": "wellbeing",
+    "problem": "危险情境仍沿用普通练习流程",
+    "prevention": "优先现实支持、离线出口和隐私，明确专业边界",
+    "verify": "只用合成材料模拟紧急状态与迟到回复",
+    "exception": "普通困扰无需一概升级为危机"
+  },
+  {
+    "id": "P13",
+    "tags": [
+      "engineering",
+      "ux"
+    ],
+    "scope": "global",
+    "problem": "组件复用属性导致另一操作失效",
+    "prevention": "限制选择器和事件的作用范围，保留相邻状态",
+    "verify": "切换组件、操作原功能、重载，检查数据和反馈",
+    "exception": "共享行为应明确约定并验证"
+  },
+  {
+    "id": "P14",
+    "tags": [
+      "engineering",
+      "data",
+      "safety"
+    ],
+    "scope": "global",
+    "problem": "首次操作失败后连读取也无法使用",
+    "prevention": "让安全的初始化与可拒绝的业务写入相互独立，或在失败后恢复到未初始化状态",
+    "verify": "全新环境拒绝第一笔写入，再读取、重试一次合法操作并核对没有残留",
+    "exception": "底层存储确实不可用时应说明原因，不能假装写入成功"
+  },
+  {
+    "id": "D01",
+    "tags": [
+      "cli",
+      "engineering"
+    ],
+    "scope": "cli",
+    "problem": "失败后仍留下看似成功的输出",
+    "prevention": "区分空输入、权限和写入失败，保证失败可恢复",
+    "verify": "验证退出状态、错误渠道、旧文件与重试",
+    "exception": "流式输出需明确部分成功的约定"
+  },
+  {
+    "id": "D02",
+    "tags": [
+      "finance",
+      "data"
+    ],
+    "scope": "finance",
+    "problem": "请求超时后重复处理同一笔业务",
+    "prevention": "为同一业务动作保留稳定身份并核对最终状态",
+    "verify": "模拟保存完成但响应丢失，重试后核对唯一记录与金额",
+    "exception": "两笔独立授权的相同金额交易不能误合并"
+  },
+  {
+    "id": "D03",
+    "tags": [
+      "data"
+    ],
+    "scope": "analytics",
+    "problem": "筛选或汇总后口径不一致",
+    "prevention": "标明数据来源、单位、缺失值、时间范围和分母",
+    "verify": "用可手算样本核对图表、明细和导出",
+    "exception": "估计值应注明不确定性及适用范围"
+  },
+  {
+    "id": "D04",
+    "tags": [
+      "product",
+      "data"
+    ],
+    "scope": "workflow",
+    "problem": "交接中无人实际接手",
+    "prevention": "区分已发出、已接收和已完成，显示当前负责人",
+    "verify": "模拟拒收、改派和超时，核对负责人和后续通知",
+    "exception": "无需接收确认的广播只需明确发送状态"
+  }
+]

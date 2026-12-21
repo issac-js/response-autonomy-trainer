@@ -1,0 +1,6 @@
+interface:
+  display_name: "产品领域审查"
+  short_description: "按教学、财务、协作、AI、数据或接口场景选择专业检查"
+  default_prompt: "使用 $product-domain-review 针对当前业务场景补充设计边界和验收案例。"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,6 @@
+interface:
+  display_name: "产品设计与持续改进"
+  short_description: "跨项目回顾经验，检验真实任务，积累可复用的预防措施"
+  default_prompt: "使用 $product-design-evolution 检查本项目的完整用户任务、异常恢复和验收证据，复盘新问题。"
+policy:
+  allow_implicit_invocation: true
